@@ -236,11 +236,34 @@ Con interacción de minutos & $+3.103$ & 83 & $+670$ & 43 \\
 Sin compañeros & $+1.315$ & 55 & $+303$ & 29 \\
 Sin compañeros, con interacción (base v2) & $+1.482$ & 58 & $+400$ & 33 \\
 Compañeros sin fuga, con interacción & $+3.091$ & 83 & $+645$ & 42 \\
+Solo 450 minutos o más, compañeros sin fuga & $+1.784$ & 56 & $+254$ & 26 \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \lead{Compañeros sin fuga.} La variable se reconstruyó como el promedio del valor del plantel de la temporada anterior, sin contar al jugador (19.159 filas, 10.305 jugadores; 92\,\% de cobertura en el panel de valuaciones). Con ella el aporte del contexto es prácticamente el mismo que con la variable original, tanto en total como dentro del jugador, de modo que la fuga mecánica no explica el resultado de H1. Sigue siendo una asociación: el valor del plantel refleja calidad del club, parecida a la del jugador. La convergencia es imperfecta ($\hat R$ hasta 1,07; ESS desde 65; 18 divergencias en un pliegue del modelo sin contexto).
+
+\lead{Muestra de minutos sólidos (decisión tras la reunión del 25/11).} El modelo principal pasa a usar solo las filas con 450 minutos o más, donde las estadísticas por 90 minutos son confiables, y la variable de compañeros sin fuga. Quedan 10.511 filas y 6.097 jugadores (55\,\% de las 19.159 filas), con 50 a 60\,\% por temporada y 49\,\% en arqueros y delanteros contra 61\,\% en defensores. Entre las filas sólidas ninguna tiene las tres estadísticas en cero o faltantes, contra 66\,\% entre las no sólidas. Cada fila queda marcada (sólida o no) en un archivo de reportes. Con esta muestra el contexto aporta $+1.784$ en total (error estándar 56) y $+254$ dentro del jugador (26), claros pero más chicos porque la muestra es casi la mitad. En la corrida estándar la convergencia es imperfecta ($\hat R$ hasta 1,05; hasta 53 divergencias en un pliegue). Se repitió con un muestreo más exigente (aceptación 0,99, 2.000 pasos de ajuste y 1.500 de muestreo) y el resultado no cambió ($+1.783$ en total y $+254$ dentro del jugador), con 0 divergencias en los 15 ajustes, $\hat R$ máximo 1,03 y ESS mínimo 144. Lo que queda es ESS bajo en las escalas por posición, que son solo cuatro grupos, y no afecta a los coeficientes de contexto. La interacción de minutos ya no es necesaria en el modelo principal.
+
+\lead{Coeficientes del modelo final (26/11).} Ajuste con las 10.511 filas de 450 minutos o más, compañeros sin fuga, Mundlak y camino aleatorio de temporada ($\hat R \le 1{,}02$, 0 divergencias; ESS desde 577 en los coeficientes y 183 en la escala entre posiciones). Los efectos son en log del valor por desvío de la variable (intervalo del 94\,\% entre corchetes); los de contexto son el efecto dentro del jugador, y el efecto entre jugadores es el dentro más la diferencia de Mundlak.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Variable de contexto & Efecto dentro [94\,\%] & Efecto entre \\
+\midrule
+Éxito deportivo (PCA) & $+0{,}189$ [0,164; 0,215] & $0{,}161$ \\
+Valor de compañeros (temporada anterior) & $+0{,}155$ [0,134; 0,177] & $0{,}826$ \\
+Formaciones distintas & $+0{,}005$ [$-0{,}013$; 0,023] & $0{,}036$ \\
+Fase máxima alcanzada & $+0{,}036$ [0,018; 0,055] & $0{,}141$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+En rendimiento, la participación en producción tiene pendiente $+0{,}280$ [0,257; 0,302] con minutos sólidos, lo que confirma que el signo negativo de antes venía de las filas con pocos minutos. Goles ($-0{,}067$) y asistencias ($-0{,}092$) salen negativos por la colinealidad con la participación; las tres suman $+0{,}12$. La edad de debut tiene efecto $-0{,}468$ [$-0{,}530$; $-0{,}405$]. Los indicadores de faltante de edad de debut ($+0{,}661$) y de goles recibidos ($-0{,}248$) son grandes, lo que sugiere que imputar con cero no es neutro. Entre los atributos, ser comunitario suma $+0{,}193$ y la altura $+0{,}047$.
+
+El efecto entre jugadores de la variable de compañeros sigue siendo mucho mayor que el efecto dentro (0,83 contra 0,16) aun sin la fuga mecánica: los jugadores caros están en clubes ricos, y la variable captura esa selección. El éxito deportivo, en cambio, tiene un efecto dentro y entre casi igual. La prueba de Wooldridge en esta muestra da $\rho \approx 0{,}94$ (pendiente $-0{,}029$, error estándar 0,019; 1.479 tripletas de 1.033 jugadores), es decir, errores casi un camino aleatorio; el componente autorregresivo pasa a ser prioritario.
 
 \lead{Robustez por temporadas} (base completa, total; EE entre paréntesis): sin 2019--2020 $+2.472$ (71), sin 2021 $+2.773$ (76), sin 2024 $+2.706$ (78), sin 2019--2021 $+2.261$ (66). El efecto dentro del jugador, donde se calculó, es $+374$ sin 2019--2020 y $+523$ sin 2024. La temporada 2021 tiene una anomalía de datos (faltan filas de pocos minutos), por eso se probó aparte.
 
@@ -248,6 +271,6 @@ Compañeros sin fuga, con interacción & $+3.091$ & 83 & $+645$ & 42 \\
 
 \lead{Tendencia temporal.} La suba de unos 7\,\% por año del efecto de temporada no se interpreta como inflación. En el análisis de octubre, la suba total ajustada por edad es de $+4{,}2$\,\% por año, que se descompone en $-1{,}1$ dentro de los jugadores y $+5{,}3$ por recambio de la muestra, con la salvedad de que el perfil por edad transversal está sesgado por supervivencia. Además, edad, período y cohorte son colineales. El efecto de temporada es un control de tendencia.
 
-\lead{Pendientes.} (i) decidir si la variable de compañeros sin fuga reemplaza a la original en el modelo principal; (ii) decidir si la interacción de minutos entra al modelo principal y cómo se tratan los faltantes; (iii) calcular el efecto dentro del jugador para las variantes sin 2021 y sin 2019--2021; (iv) explicar $\rho \approx 0{,}73$ con Mundlak.
+\lead{Pendientes.} (i) revisar la relación cruda de la participación con pocos minutos (signo negativo sin explicar), que queda como análisis aparte; (ii) revisar los coeficientes del modelo con minutos sólidos; (iii) calcular el efecto dentro del jugador para las variantes sin 2021 y sin 2019--2021; (iv) incorporar el componente autorregresivo ($\rho \approx 0{,}94$ en la muestra sólida; era 0,54 sin Mundlak y 0,73 con Mundlak en la muestra completa).
 
 \end{document}

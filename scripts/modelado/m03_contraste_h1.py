@@ -146,6 +146,27 @@ def filtrar_temporadas(d, meta, excluir):
     return sub, meta_sub, mascara
 
 
+def filtrar_minutos_solidos(d, meta, umbral):
+    """
+    Se queda solo con las filas con `minutos_totales` >= umbral (por defecto 450), que es donde las
+    estadisticas por 90 minutos son confiables. Las filas con menos minutos (o sin dato de minutos)
+    salen del modelo. Recalcula Mundlak y saca las columnas de rendimiento que quedan constantes
+    (ej. el indicador pocos_minutos, que pasa a ser 0 en todas las filas). Devuelve (d, meta, mascara).
+    """
+    minutos = d["df"]["minutos_totales"].to_numpy(dtype=float)
+    mascara = np.nan_to_num(minutos, nan=-1.0) >= umbral
+    sub, meta_sub = subconjunto(d, meta, mascara)
+    sub = recalcular_mundlak(sub, meta_sub)
+    sub["df"] = d["df"].iloc[np.flatnonzero(mascara)].reset_index(drop=True)  # m02 usa df para residuos
+    constante = np.ptp(sub["X_rend"], axis=0) == 0
+    if constante.any():
+        meta_sub = {**meta_sub, "cols_rend": [c for c, k in zip(meta_sub["cols_rend"], constante) if not k]}
+        sub["X_rend"] = sub["X_rend"][:, ~constante]
+        print(f"Columnas de rendimiento constantes tras el filtro (se sacan): "
+              f"{[c for c, k in zip(meta['cols_rend'], constante) if k]}")
+    return sub, meta_sub, mascara
+
+
 def quitar_variable(d, meta, nombre):
     """Pone en cero UNA columna del bloque de contexto (la deja sin efecto), conservando las demas."""
     if nombre not in meta["cols_ctx"]:
@@ -265,6 +286,55 @@ def ajustar_y_evaluar(d_tr, meta_tr, d_te, args, etiqueta_modelo, pliegue):
 # Main
 # ---------------------------------------------------------------------------
 
+def diagnosticar_pliegue(dm, meta, pliegue_fila, f, args, ruta_reports, etiqueta):
+    """
+    Ajusta SOLO el modelo completo en el pliegue `f` (con los mismos flags que una corrida normal) y
+    muestra donde estan los problemas de convergencia: peores parametros por R-hat y ESS, divergencias
+    por cadena y valor medio de las escalas en los pasos divergentes frente a los no divergentes
+    (si una escala cae a ~0 en las divergencias, es un embudo de esa escala).
+    """
+    import arviz as az
+    import pymc as pm
+    import m02_modelo_base as m02
+
+    te = pliegue_fila == f
+    d_tr, meta_tr = subconjunto(dm, meta, ~te)
+    modelo, _, _ = m02.construir_modelo(d_tr, meta_tr, args.grado_edad, args.temporada, "normal", mundlak=args.mundlak)
+    tune, draws, chains = (500, 500, 2) if args.rapido else (1000, 1000, 4)
+    tune, draws, chains = args.tune or tune, args.draws or draws, args.cadenas or chains
+    kw = {"nuts_sampler": "nutpie"} if args.muestreador == "nutpie" else {}
+    print(f"\nDiagnostico: pliegue {f + 1}, modelo completo, tune={tune}, draws={draws}, cadenas={chains}, "
+          f"target_accept={args.objetivo_aceptacion}")
+    t0 = time.time()
+    with modelo:
+        idata = pm.sample(draws=draws, tune=tune, chains=chains, target_accept=args.objetivo_aceptacion,
+                          random_seed=m02.SEMILLA + f, progressbar=False, **kw)
+    print(f"Muestreo: {time.time() - t0:.0f}s")
+    sin_alfa = [v for v in idata.posterior.data_vars if not v.startswith("alfa") and not v.endswith("_raw")]
+    resumen = m02.resumen_compatible(az, idata, sin_alfa)
+    c_rhat = m02.columna(resumen, "r_hat", "rhat")
+    c_ess = m02.columna(resumen, "ess_bulk")
+    c_tail = m02.columna(resumen, "ess_tail")
+    resumen.to_csv(ruta_reports / f"{etiqueta}_diagnostico_pliegue{f + 1}_parametros.csv")
+    cols = [c for c in ("mean", "sd", c_rhat, c_ess, c_tail) if c]
+    print("\nPeores 10 parametros por R-hat:")
+    print(resumen.sort_values(c_rhat, ascending=False)[cols].head(10).round(3).to_string())
+    print("\nPeores 10 parametros por ESS bulk:")
+    print(resumen.sort_values(c_ess)[cols].head(10).round(3).to_string())
+    div = idata.sample_stats["diverging"].values  # (cadenas, draws)
+    print(f"\nDivergencias por cadena: {div.sum(axis=1).tolist()} (total {int(div.sum())} de {div.size} pasos)")
+    mask = div.reshape(-1)
+    if mask.any() and (~mask).any():
+        print("Escalas: media en pasos divergentes / no divergentes")
+        for v in ("sigma_rw", "sigma_alfa", "sigma_eps", "sigma_nivel_pos", "sigma_dev_edad"):
+            if v in idata.posterior:
+                x = idata.posterior[v].values
+                x = x.reshape(x.shape[0] * x.shape[1], -1)
+                for j in range(x.shape[1]):
+                    nombre = v if x.shape[1] == 1 else f"{v}[{j}]"
+                    print(f"  {nombre:<20s} {x[mask, j].mean():8.4f} / {x[~mask, j].mean():8.4f}")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="m03: contraste de H1 con validacion cruzada agrupada por jugador.")
     parser.add_argument("--rapido", action="store_true", help="500/500, 2 cadenas, K=3 (prueba de humo).")
@@ -280,6 +350,13 @@ def main(argv=None):
     parser.add_argument("--companieros-previo", action="store_true", dest="companieros_previo",
                         help="Reemplaza companieros_valor_promedio por la version sin fuga (plantel de la temporada anterior, "
                              "d10_construir_companieros_previo.py). La muestra pierde las filas sin esa variable.")
+    parser.add_argument("--solo-minutos-solidos", action="store_true", dest="solo_minutos_solidos",
+                        help="Modelo solo con filas de >= --umbral-minutos minutos (por defecto 450). Guarda en reports/ "
+                             "una tabla con la marca de cada fila (solida o no) y cuenta cuantas quedan.")
+    parser.add_argument("--umbral-minutos", type=float, default=450.0, dest="umbral_minutos")
+    parser.add_argument("--diagnostico-pliegue", type=int, default=None, dest="diagnostico_pliegue",
+                        help="Solo diagnostico de convergencia: ajusta el modelo completo en ese pliegue (1..K) y sale. "
+                             "Usar con los mismos flags de la corrida, y variar --objetivo-aceptacion, --tune, --draws.")
     parser.add_argument("--temporada", choices=["ninguno", "rw"], default="ninguno")
     parser.add_argument("--grado-edad", type=int, default=2)
     parser.add_argument("--mundlak", action="store_true",
@@ -308,7 +385,8 @@ def main(argv=None):
         + ("_sin" + "_".join(map(str, args.excluir_temporadas)) if args.excluir_temporadas else "") \
         + ("_base_sin_" + "_".join(args.base_sin_variables) if args.base_sin_variables else "") \
         + ("_ext_" + "_".join(args.extension) if args.extension else "") \
-        + ("_comp_prev" if args.companieros_previo else "")
+        + ("_comp_prev" if args.companieros_previo else "") \
+        + (f"_min{int(args.umbral_minutos)}" if args.solo_minutos_solidos else "")
     ruta_reports = config.ruta_reports_script(Path(__file__).stem)
 
     dataset = e08.cargar_dataset_modelado()
@@ -326,6 +404,28 @@ def main(argv=None):
     if meta.get("cols_mun_excluidas"):
         print(f"Mundlak: columnas excluidas del Mundlak: {meta['cols_mun_excluidas']}")
     ids_fila = d["df"]["player_id"].to_numpy()
+    if args.solo_minutos_solidos:
+        df_m = d["df"]
+        minutos = df_m["minutos_totales"].to_numpy(dtype=float)
+        marca = pd.DataFrame({"player_id": df_m["player_id"].to_numpy(), "season": df_m["season"].to_numpy(),
+                              "posicion": df_m["posicion_amplia_predominante"].to_numpy(), "minutos_totales": minutos})
+        marca["minutos_solidos"] = np.nan_to_num(minutos, nan=-1.0) >= args.umbral_minutos
+        marca.to_csv(ruta_reports / f"{etiqueta}_marca_minutos.csv", index=False)
+        n0, j0 = len(marca), marca["player_id"].nunique()
+        print(f"\nMinutos solidos (>= {args.umbral_minutos:.0f}): {int(marca['minutos_solidos'].sum())} de {n0} filas "
+              f"({marca['minutos_solidos'].mean():.1%}); sin dato de minutos: {int(np.isnan(minutos).sum())}.")
+        print("  Por posicion (% de filas solidas):")
+        print((marca.groupby("posicion")["minutos_solidos"].mean() * 100).round(1).to_string())
+        print("  Por temporada (% de filas solidas):")
+        print((marca.groupby("season")["minutos_solidos"].mean() * 100).round(1).to_string())
+        rend3 = [c for c in ("z_goles_90", "z_asistencias_90", "z_participacion_produccion") if c in df_m.columns]
+        if rend3:
+            todo_cero = (df_m[rend3].fillna(0.0) == 0.0).all(axis=1).to_numpy()
+            print(f"  Filas con las tres estadisticas en cero/faltantes: solidas {todo_cero[marca['minutos_solidos'].to_numpy()].mean():.1%}, "
+                  f"no solidas {todo_cero[~marca['minutos_solidos'].to_numpy()].mean():.1%}")
+        d, meta, mascara_min = filtrar_minutos_solidos(d, meta, args.umbral_minutos)
+        ids_fila = ids_fila[mascara_min]
+        print(f"Quedan {int(mascara_min.sum())} filas y {meta['n_jugadores']} jugadores (de {n0} filas y {j0} jugadores).")
     if args.excluir_temporadas:
         d, meta, mascara = filtrar_temporadas(d, meta, args.excluir_temporadas)
         ids_fila = ids_fila[mascara]
@@ -347,6 +447,12 @@ def main(argv=None):
     modelos = {"completo": d, **{f"sin_{b}": quitar_bloque(d, b, meta) for b in args.quitar},
                **{f"sin_{v}": quitar_variable(d, meta, v) for v in args.quitar_variable}}
     print(f"\nContraste H1: {k} pliegues por jugador, modelos = {list(modelos)}, temporada = {args.temporada}")
+
+    if args.diagnostico_pliegue is not None:
+        if not 1 <= args.diagnostico_pliegue <= k:
+            raise SystemExit(f"--diagnostico-pliegue debe estar entre 1 y {k}.")
+        diagnosticar_pliegue(modelos["completo"], meta, pliegue_fila, args.diagnostico_pliegue - 1, args, ruta_reports, etiqueta)
+        return
 
     elpd = {nombre: np.full(meta["n_jugadores"], np.nan) for nombre in modelos}
     convergencia = []

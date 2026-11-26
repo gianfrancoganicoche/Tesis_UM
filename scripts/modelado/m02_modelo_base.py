@@ -441,6 +441,12 @@ def main(argv=None):
     parser.add_argument("--mundlak", action="store_true",
                         help="Agrega el promedio por jugador de contexto y rendimiento (efecto dentro vs. entre).")
     parser.add_argument("--etiqueta", default=None, help="Nombre de la corrida (por defecto segun las opciones).")
+    parser.add_argument("--companieros-previo", action="store_true", dest="companieros_previo",
+                        help="Reemplaza companieros_valor_promedio por la version sin fuga (plantel de la temporada anterior; "
+                             "requiere d10_construir_companieros_previo.py).")
+    parser.add_argument("--solo-minutos-solidos", action="store_true", dest="solo_minutos_solidos",
+                        help="Solo filas con >= --umbral-minutos minutos (igual que m03).")
+    parser.add_argument("--umbral-minutos", type=float, default=450.0, dest="umbral_minutos")
     parser.add_argument("--objetivo-aceptacion", type=float, default=0.9)
     parser.add_argument("--draws", type=int, default=None, help="Draws por cadena (por defecto 1000; 500 con --rapido).")
     parser.add_argument("--tune", type=int, default=None, help="Iteraciones de adaptacion (por defecto 1000; 500 con --rapido).")
@@ -454,14 +460,30 @@ def main(argv=None):
     import e08_poblacion_por_capa as e08
 
     estilo.aplicar_estilo()
-    etiqueta = args.etiqueta or f"base_{args.temporada}_{args.verosimilitud}_g{args.grado_edad}" + ("_mun" if args.mundlak else "")
+    etiqueta = args.etiqueta or f"base_{args.temporada}_{args.verosimilitud}_g{args.grado_edad}" + ("_mun" if args.mundlak else "") \
+        + ("_comp_prev" if args.companieros_previo else "") + (f"_min{int(args.umbral_minutos)}" if args.solo_minutos_solidos else "")
     ruta_reports = config.ruta_reports_script(Path(__file__).stem)
     ruta_figuras = config.ruta_figuras_script(Path(__file__).stem)
     ruta_traza = config.REPO_ROOT / "outputs" / "modelado" / Path(__file__).stem
     ruta_traza.mkdir(parents=True, exist_ok=True)
 
     dataset = e08.cargar_dataset_modelado()
+    if args.companieros_previo:
+        candidatos = sorted(config.RUTA_DATOS_PROCESSED.glob("companieros_previo_*.csv"))
+        if not candidatos:
+            raise SystemExit("No hay data/processed/companieros_previo_*.csv: correr scripts/dataset/d10_construir_companieros_previo.py.")
+        previo = pd.read_csv(candidatos[-1])
+        print(f"Companieros sin fuga: {candidatos[-1].name}")
+        dataset = dataset.rename(columns={"companieros_valor_promedio": "companieros_valor_promedio_misma_temp"})
+        dataset = dataset.merge(previo[["player_id", "season", "companieros_valor_previo"]],
+                                on=["player_id", "season"], how="left")
+        dataset["companieros_valor_promedio"] = dataset["companieros_valor_previo"]
     d, meta = preparar_datos(dataset)
+    if args.solo_minutos_solidos:
+        import m03_contraste_h1 as m03
+        n0 = len(d["y"])
+        d, meta, _ = m03.filtrar_minutos_solidos(d, meta, args.umbral_minutos)
+        print(f"Minutos solidos (>= {args.umbral_minutos:.0f}): quedan {len(d['y'])} de {n0} filas y {meta['n_jugadores']} jugadores.")
     modelo, P_edad, usar_temporada = construir_modelo(d, meta, args.grado_edad, args.temporada, args.verosimilitud, mundlak=args.mundlak)
 
     tune, draws, chains = (500, 500, 2) if args.rapido else (1000, 1000, 4)
@@ -495,6 +517,24 @@ def main(argv=None):
               "No interpretar los coeficientes sin revisar.")
     with pd.option_context("display.width", 200, "display.float_format", "{:,.3f}".format):
         print(resumen.to_string())
+
+    # --- Coeficientes con nombre (escala: log del valor por 1 desvio de la variable) ------
+    post_c = idata.posterior
+    filas_c = []
+    for bloque, var_post, nombres in (("contexto", "b_ctx", meta["cols_ctx"]), ("rendimiento", "b_rend", meta["cols_rend"]),
+                                      ("atributos", "b_atr", meta["cols_atr"]), ("mundlak_dif_entre_dentro", "b_mun", meta["cols_mun"])):
+        if var_post not in post_c:
+            continue
+        x = post_c[var_post].stack(s=("chain", "draw")).transpose("s", ...).to_numpy()
+        for j, nombre in enumerate(nombres):
+            lo, hi = np.percentile(x[:, j], [3, 97])
+            filas_c.append({"bloque": bloque, "variable": nombre, "media": x[:, j].mean(), "desvio": x[:, j].std(ddof=1),
+                            "p3": lo, "p97": hi, "excluye_cero": bool(lo > 0 or hi < 0)})
+    tabla_c = pd.DataFrame(filas_c)
+    tabla_c.to_csv(ruta_reports / f"{etiqueta}_coeficientes_nombrados.csv", index=False)
+    print("\nCoeficientes (bloque, variable, media, desvio, intervalo 94 %); 'dentro' = efecto dentro del jugador si hay Mundlak:")
+    with pd.option_context("display.width", 200, "display.float_format", "{:,.3f}".format):
+        print(tabla_c.to_string(index=False))
 
     # --- Mundlak: efecto dentro vs. entre jugadores (solo con --mundlak) ---------------
     if args.mundlak:
