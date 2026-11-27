@@ -1,0 +1,2 @@
+etiqueta,filas,jugadores,rhat_max,ess_bulk_min,divergencias,residuo_sd,wooldridge_tripletas,wooldridge_jugadores,wooldridge_pendiente,wooldridge_se_agrupado,wooldridge_z_contra_menos_0.5,wooldridge_rho_implicado,wooldridge_pendiente_simulada
+final_solidos_comp_prev_ar1,10511,6097,1.0032392520972226,1092.1114899072052,4,0.0014307506359175438,1479,1033,-0.007802383527658523,0.018821654098098904,26.150603656139676,0.984395232944683,-0.09617869698460228

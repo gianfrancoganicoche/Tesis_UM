@@ -249,6 +249,61 @@ def potencias_edad(edad, grado):
     return np.column_stack([x ** k for k in range(1, grado + 1)])
 
 
+def grupos_por_jugador(jug_idx, temp_idx, temporadas):
+    """
+    Agrupa a los jugadores por cantidad de filas (n). Devuelve una lista de (n, idx, anios) con
+    `idx` de forma (G, n): las filas de cada jugador del grupo ordenadas por temporada, y `anios`
+    (G, n) con la temporada de cada una. Permite escribir la verosimilitud marginal como un
+    MvNormal por lote (un lote por cada n), sin una variable latente por fila.
+    """
+    jug_idx = np.asarray(jug_idx)
+    anio = np.asarray(temporadas)[np.asarray(temp_idx)].astype(float)
+    orden = np.lexsort((anio, jug_idx))
+    j_ord = jug_idx[orden]
+    inicio = np.flatnonzero(np.r_[True, j_ord[1:] != j_ord[:-1]])
+    largos = np.diff(np.r_[inicio, len(orden)])
+    grupos = []
+    for n in np.unique(largos):
+        ini = inicio[largos == n]
+        idx = orden[ini[:, None] + np.arange(n)[None, :]]
+        grupos.append((int(n), idx, anio[idx]))
+    return grupos
+
+
+def covarianza_ar1(anios, sigma_alfa, sigma_ar, rho, sigma_eps, con_ruido=True):
+    """
+    Covarianza de las filas de un jugador: efecto fijo del jugador (sigma_alfa^2 en todas las
+    entradas) + AR(1) estacionario (sigma_ar^2 * rho^|brecha en temporadas|) + ruido blanco.
+    `anios` (G, n). Sirve con numpy o con tensores de PyMC (los parametros pueden ser tensores).
+    """
+    dif = np.abs(anios[:, :, None] - anios[:, None, :])
+    cov = sigma_alfa ** 2 + sigma_ar ** 2 * rho ** dif
+    if con_ruido:
+        cov = cov + sigma_eps ** 2 * np.eye(anios.shape[1])[None, :, :]
+    return cov
+
+
+def efectos_aleatorios_ar1(p_ar, grupos, residuo_fijo, n_filas, rng=None, n_sim=0):
+    """
+    Con parametros fijos (medias posteriores): (a) mejor predictor lineal de la parte aleatoria de
+    cada fila, E[alfa_i + e_it | y]; (b) si n_sim > 0, simulaciones de la parte aleatoria + ruido
+    (u = y - media fija) con la misma estructura de panel, para comparar el Wooldridge observado
+    con el que el modelo implica.
+    """
+    blup = np.zeros(n_filas)
+    sims = np.zeros((n_sim, n_filas))
+    for n, idx, anios in grupos:
+        K = covarianza_ar1(anios, p_ar["sigma_alfa"], p_ar["sigma_ar"], p_ar["rho"], p_ar["sigma_eps"])
+        S = covarianza_ar1(anios, p_ar["sigma_alfa"], p_ar["sigma_ar"], p_ar["rho"], p_ar["sigma_eps"], con_ruido=False)
+        r = residuo_fijo[idx]
+        blup[idx] = np.einsum("gij,gj->gi", S, np.linalg.solve(K, r[:, :, None])[:, :, 0])
+        if n_sim:
+            L = np.linalg.cholesky(K)
+            z = rng.standard_normal((n_sim, len(idx), n))
+            sims[:, idx] = np.einsum("gij,sgj->sgi", L, z)
+    return blup, sims
+
+
 def predictor_lineal(p, d, P_edad, usar_temporada):
     """
     Media del modelo. Escrita una sola vez para que sirva tanto con tensores de
@@ -268,7 +323,12 @@ def predictor_lineal(p, d, P_edad, usar_temporada):
     return mu
 
 
-def construir_modelo(d, meta, grado_edad, temporada, verosimilitud, mundlak=False):
+def pt_zeros(n):
+    import pytensor.tensor as pt
+    return pt.zeros(n)
+
+
+def construir_modelo(d, meta, grado_edad, temporada, verosimilitud, mundlak=False, ar1=False):
     import pymc as pm
 
     n_pos = len(meta["posiciones"])
@@ -296,8 +356,13 @@ def construir_modelo(d, meta, grado_edad, temporada, verosimilitud, mundlak=Fals
         b_atr = pm.Normal("b_atr", 0.0, 0.5, shape=d["X_atr"].shape[1])
 
         sigma_alfa = pm.HalfNormal("sigma_alfa", 1.0)
-        alfa_raw = pm.Normal("alfa_raw", 0.0, 1.0, shape=n_jug)
-        alfa = pm.Deterministic("alfa", sigma_alfa * alfa_raw)
+        if ar1:
+            if verosimilitud != "normal":
+                raise SystemExit("--ar1 solo esta implementado con verosimilitud normal.")
+            alfa = pt_zeros(n_jug)  # el efecto de jugador se integra en la covarianza (mas abajo)
+        else:
+            alfa_raw = pm.Normal("alfa_raw", 0.0, 1.0, shape=n_jug)
+            alfa = pm.Deterministic("alfa", sigma_alfa * alfa_raw)
 
         params = {
             "intercepto": intercepto, "nivel_pos": nivel_pos, "b_edad": b_edad, "dev_edad": dev_edad,
@@ -314,7 +379,15 @@ def construir_modelo(d, meta, grado_edad, temporada, verosimilitud, mundlak=Fals
 
         mu = predictor_lineal(params, d, P_edad, usar_temporada)
         sigma_eps = pm.HalfNormal("sigma_eps", 1.0)
-        if verosimilitud == "t":
+        if ar1:
+            # Verosimilitud marginal por jugador: y_i ~ N(mu_i, sigma_alfa^2 11' + sigma_ar^2 R(rho) + sigma_eps^2 I),
+            # con R(rho)[s,t] = rho^|s-t| (brecha en temporadas; admite huecos). Sin variables latentes por fila.
+            sigma_ar = pm.HalfNormal("sigma_ar", 0.5)
+            rho = pm.Beta("rho", 2.0, 2.0)
+            for n, idx, anios in grupos_por_jugador(d["jug_idx"], d["temp_idx"], meta["temporadas"]):
+                cov = covarianza_ar1(anios, sigma_alfa, sigma_ar, rho, sigma_eps)
+                pm.MvNormal(f"y_{n}", mu=mu[idx], cov=cov, observed=d["y"][idx])
+        elif verosimilitud == "t":
             nu = pm.Gamma("nu", alpha=2.0, beta=0.1)
             pm.StudentT("y", nu=nu, mu=mu, sigma=sigma_eps, observed=d["y"])
         else:
@@ -322,11 +395,13 @@ def construir_modelo(d, meta, grado_edad, temporada, verosimilitud, mundlak=Fals
     return modelo, P_edad, usar_temporada
 
 
-def medias_posteriores(idata, usar_temporada):
+def medias_posteriores(idata, usar_temporada, n_jugadores=None):
     post = idata.posterior
     def m(nombre):
         return post[nombre].mean(dim=("chain", "draw")).to_numpy()
-    p = {k: m(k) for k in ("intercepto", "nivel_pos", "b_edad", "dev_edad", "b_ctx", "b_rend", "b_atr", "alfa")}
+    p = {k: m(k) for k in ("intercepto", "nivel_pos", "b_edad", "dev_edad", "b_ctx", "b_rend", "b_atr")}
+    # con --ar1 el efecto de jugador se integra (verosimilitud marginal) y no hay `alfa` muestreado
+    p["alfa"] = m("alfa") if "alfa" in post else np.zeros(n_jugadores)
     if "b_mun" in post:
         p["b_mun"] = m("b_mun")
     if usar_temporada:
@@ -440,6 +515,8 @@ def main(argv=None):
     parser.add_argument("--grado-edad", type=int, default=2)
     parser.add_argument("--mundlak", action="store_true",
                         help="Agrega el promedio por jugador de contexto y rendimiento (efecto dentro vs. entre).")
+    parser.add_argument("--ar1", action="store_true",
+                        help="Agrega un error AR(1) por jugador (autocorrelacion serial; Wooldridge dio rho ~0.94).")
     parser.add_argument("--etiqueta", default=None, help="Nombre de la corrida (por defecto segun las opciones).")
     parser.add_argument("--companieros-previo", action="store_true", dest="companieros_previo",
                         help="Reemplaza companieros_valor_promedio por la version sin fuga (plantel de la temporada anterior; "
@@ -461,7 +538,7 @@ def main(argv=None):
 
     estilo.aplicar_estilo()
     etiqueta = args.etiqueta or f"base_{args.temporada}_{args.verosimilitud}_g{args.grado_edad}" + ("_mun" if args.mundlak else "") \
-        + ("_comp_prev" if args.companieros_previo else "") + (f"_min{int(args.umbral_minutos)}" if args.solo_minutos_solidos else "")
+        + ("_comp_prev" if args.companieros_previo else "") + (f"_min{int(args.umbral_minutos)}" if args.solo_minutos_solidos else "") + ("_ar1" if args.ar1 else "")
     ruta_reports = config.ruta_reports_script(Path(__file__).stem)
     ruta_figuras = config.ruta_figuras_script(Path(__file__).stem)
     ruta_traza = config.REPO_ROOT / "outputs" / "modelado" / Path(__file__).stem
@@ -484,7 +561,7 @@ def main(argv=None):
         n0 = len(d["y"])
         d, meta, _ = m03.filtrar_minutos_solidos(d, meta, args.umbral_minutos)
         print(f"Minutos solidos (>= {args.umbral_minutos:.0f}): quedan {len(d['y'])} de {n0} filas y {meta['n_jugadores']} jugadores.")
-    modelo, P_edad, usar_temporada = construir_modelo(d, meta, args.grado_edad, args.temporada, args.verosimilitud, mundlak=args.mundlak)
+    modelo, P_edad, usar_temporada = construir_modelo(d, meta, args.grado_edad, args.temporada, args.verosimilitud, mundlak=args.mundlak, ar1=args.ar1)
 
     tune, draws, chains = (500, 500, 2) if args.rapido else (1000, 1000, 4)
     tune = args.tune or tune
@@ -577,10 +654,26 @@ def main(argv=None):
         print(f"\nAVISO: no se pudo calcular LOO ({type(exc).__name__}: {exc}).")
 
     # --- Residuos ---------------------------------------------------------------
-    p_medias = medias_posteriores(idata, usar_temporada)
+    p_medias = medias_posteriores(idata, usar_temporada, meta["n_jugadores"])
     mu_hat = predictor_lineal(p_medias, d, P_edad, usar_temporada)
     df_res = d["df"][[COL_JUGADOR, COL_TEMPORADA, COL_POSICION, COL_EDAD]].copy()
     df_res["residuo"] = d["y"] - mu_hat
+    sim_wool = None
+    if args.ar1:
+        # Con --ar1 no hay alfa muestreado: mu_hat es solo la parte fija. El residuo se calcula restando
+        # tambien el mejor predictor de la parte aleatoria (efecto de jugador + AR), y u = y - parte fija.
+        p_ar = {k: float(idata.posterior[k].mean()) for k in ("rho", "sigma_ar", "sigma_alfa", "sigma_eps")}
+        print(f"\nParametros del error (medias): rho = {p_ar['rho']:.3f}, sigma_ar = {p_ar['sigma_ar']:.3f}, "
+              f"sigma_alfa = {p_ar['sigma_alfa']:.3f}, sigma_eps = {p_ar['sigma_eps']:.3f}")
+        grupos = grupos_por_jugador(d["jug_idx"], d["temp_idx"], meta["temporadas"])
+        blup, sims = efectos_aleatorios_ar1(p_ar, grupos, d["y"] - mu_hat, len(d["y"]), np.random.default_rng(SEMILLA), 30)
+        df_res["residuo"] = d["y"] - mu_hat - blup
+        pend_sim = []
+        for k in range(sims.shape[0]):
+            tmp = df_res[[COL_JUGADOR, COL_TEMPORADA]].copy()
+            tmp["u"] = sims[k]
+            pend_sim.append(prueba_wooldridge(tmp)["pendiente"])
+        sim_wool = (float(np.nanmean(pend_sim)), float(np.nanstd(pend_sim)))
     por_temp = resumen_residuos(df_res, COL_TEMPORADA)
     por_pos = resumen_residuos(df_res, COL_POSICION)
     por_temp.to_csv(ruta_reports / f"{etiqueta}_residuos_por_temporada.csv", index=False)
@@ -590,6 +683,10 @@ def main(argv=None):
     pd.DataFrame([ac]).to_csv(ruta_reports / f"{etiqueta}_autocorrelacion_residual.csv", index=False)
     diag["residuo_sd"] = float(df_res["residuo"].std())
     diag.update({f"wooldridge_{k}": v for k, v in ac.items()})
+    if sim_wool is not None:
+        diag["wooldridge_pendiente_simulada"] = sim_wool[0]
+        print(f"\nWooldridge con --ar1: pendiente observada de y - parte fija = {ac['pendiente']:.3f}; la que implica el modelo "
+              f"ajustado (30 simulaciones) = {sim_wool[0]:.3f} (sd {sim_wool[1]:.3f}). Si coinciden, el modelo reproduce la autocorrelacion.")
     pd.DataFrame([diag]).to_csv(ruta_reports / f"{etiqueta}_diagnosticos.csv", index=False)
 
     print("\nResiduos por temporada (media, sd):")
@@ -623,21 +720,24 @@ def main(argv=None):
     graficar_curva_edad(curvas, grilla, ruta_figuras / f"{etiqueta}_curva_edad.png")
 
     # --- Posterior predictive (submuestreado para no llenar la memoria) -------------
-    sub = idata.posterior.isel(draw=slice(0, None, max(1, draws // 100)))
-    with modelo:
-        ppc = pm.sample_posterior_predictive(sub, var_names=["y"], random_seed=SEMILLA, progressbar=False)
-    sim = ppc.posterior_predictive["y"].stack(s=("chain", "draw")).to_numpy()  # (filas, s)
-    fig, ax = plt.subplots(figsize=(8, 4.5))
-    bins = np.linspace(d["y"].min() - 1, d["y"].max() + 1, 60)
-    for j in range(min(sim.shape[1], 40)):
-        ax.hist(sim[:, j], bins=bins, histtype="step", color=estilo.COLOR_NEUTRO, alpha=0.6)
-    ax.hist(d["y"], bins=bins, histtype="step", color=estilo.COLOR_SECUNDARIO, linewidth=2, label="observado")
-    ax.set_xlabel("log(valor) centrado")
-    ax.set_title("Posterior predictive check (gris = simulaciones)")
-    ax.legend()
-    fig.tight_layout()
-    fig.savefig(ruta_figuras / f"{etiqueta}_ppc.png", dpi=150)
-    plt.close(fig)
+    if args.ar1:
+        print("\n(--ar1: se omite el posterior predictive check; la verosimilitud es por jugador y no hay variable `y`.)")
+    else:
+        sub = idata.posterior.isel(draw=slice(0, None, max(1, draws // 100)))
+        with modelo:
+            ppc = pm.sample_posterior_predictive(sub, var_names=["y"], random_seed=SEMILLA, progressbar=False)
+        sim = ppc.posterior_predictive["y"].stack(s=("chain", "draw")).to_numpy()  # (filas, s)
+        fig, ax = plt.subplots(figsize=(8, 4.5))
+        bins = np.linspace(d["y"].min() - 1, d["y"].max() + 1, 60)
+        for j in range(min(sim.shape[1], 40)):
+            ax.hist(sim[:, j], bins=bins, histtype="step", color=estilo.COLOR_NEUTRO, alpha=0.6)
+        ax.hist(d["y"], bins=bins, histtype="step", color=estilo.COLOR_SECUNDARIO, linewidth=2, label="observado")
+        ax.set_xlabel("log(valor) centrado")
+        ax.set_title("Posterior predictive check (gris = simulaciones)")
+        ax.legend()
+        fig.tight_layout()
+        fig.savefig(ruta_figuras / f"{etiqueta}_ppc.png", dpi=150)
+        plt.close(fig)
 
     # --- Guardado --------------------------------------------------------------------
     try:
