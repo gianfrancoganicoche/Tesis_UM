@@ -12,8 +12,10 @@ Se sube de escalón solo si el anterior lo justifica.
 |---|---|---|---|
 | 1 | `nl01_predicciones_lineal.py` | Predicciones del modelo lineal en jugadores nuevos, por pliegue | Listo para correr |
 | 2 | `nl02_referente_boosting.py` | ¿Un gradient boosting predice jugadores nuevos mejor que el lineal? | Listo para correr |
+| 2b | `nl02b_referente_random_forest.py` | Segunda vara: ¿un random forest coincide con el boosting? Misma muestra, mismos pliegues y mismas variables que `nl02` | Listo para correr |
 | 3 | `nl03_diagnostico_no_lineal.py` | ¿Dónde y por qué gana el boosting? Error por segmento, no linealidad contra interacciones, importancia por permutación y dependencia parcial por posición | Listo para correr |
 | 4 | `nl04_extensiones_bayesianas.py` | Splines e interacciones dentro del modelo bayesiano (minutos × rendimiento, splines en edad de debut y goles recibidos, cola de edad), con ΔELPD contra el lineal | Listo para correr |
+| 4c | `nl04c_interaccion_ctx_prod.py` | Coeficiente de la interacción éxito deportivo del club × producción ofensiva (muestra final). El contraste de ΔELPD se corre antes con `m03 --mas ctx_x_prod` (también `comp_x_prod`, `ctx_x_prod_todas`) | Hecho (28/11): ΔELPD +38 a +40 (3,7 SE), coeficiente +0,076; el efecto del éxito del club sube de +14 % (p10) a +34 % (p90) del valor |
 | 5 | `nl05` (pendiente) | BART (`pymc-bart`), solo si el 4 no alcanza | Pendiente |
 
 ## Cómo correrlo
@@ -31,6 +33,25 @@ uv run scripts/modelo_no_lineal/nl04_extensiones_bayesianas.py --temporada rw --
 ```
 
 `nl01` ajusta el modelo lineal cinco veces (un ajuste por pliegue) y tarda como un contraste de H1 con tres modelos dividido tres (unos 25 a 40 minutos). `nl02` tarda pocos minutos. Con `--rapido` ambos hacen una prueba de humo.
+
+## Muestra final (28/11/2026)
+
+`nl01`, `nl02` y `nl02b` aceptan las opciones que definen la muestra del modelo final (`nl00_muestra.py`, mismos pasos y orden que `m03`): `--companieros-previo`, `--solo-minutos-solidos`, `--solo-datos-completos` y `--excluir-temporadas`. Sin ellas leen el dataset sin filtros, como antes. **Hay que pasar las mismas opciones a los tres scripts**: si las filas no coinciden con las de `nl01`, se detienen. Las corridas que figuran en `reports/` hasta el 28/11 son pruebas de humo sobre la muestra anterior.
+
+```
+uv run scripts/modelo_no_lineal/nl01_predicciones_lineal.py --temporada rw --mundlak --companieros-previo --solo-minutos-solidos --solo-datos-completos --objetivo-aceptacion 0.97 --tune 2000 --draws 1500 --etiqueta lineal_final
+uv run scripts/modelo_no_lineal/nl02_referente_boosting.py --etiqueta lineal_final --medias-jugador --companieros-previo --solo-minutos-solidos --solo-datos-completos
+uv run scripts/modelo_no_lineal/nl02b_referente_random_forest.py --etiqueta lineal_final --medias-jugador --companieros-previo --solo-minutos-solidos --solo-datos-completos
+```
+
+## Interacción éxito del club × producción (28/11/2026)
+
+```
+uv run scripts/modelado/m03_contraste_h1.py --mundlak --temporada rw --companieros-previo --solo-minutos-solidos --solo-datos-completos --mas ctx_x_prod comp_x_prod ctx_x_prod_todas --objetivo-aceptacion 0.99 --tune 2000 --draws 1500 --etiqueta h1_inter_ctx_prod_099
+uv run scripts/modelo_no_lineal/nl04c_interaccion_ctx_prod.py --mundlak --temporada rw --companieros-previo --solo-minutos-solidos --solo-datos-completos --objetivo-aceptacion 0.99 --tune 2000 --draws 1500 --etiqueta inter_ctx_prod
+```
+
+Con `target_accept` 0.97 el paquete `ctx_x_prod` tuvo 34 divergencias en los 5 pliegues; con 0.99 no hubo ninguna y el ΔELPD casi no cambió (+40,1 a +38,5). Hipótesis exploratoria: salió de mirar los clusters sobre los mismos datos.
 
 ## Control de fuga: `companieros_valor_promedio`
 

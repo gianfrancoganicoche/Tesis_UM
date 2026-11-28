@@ -31,6 +31,9 @@ cuadratico medio por jugador (con su error estandar y la regla de 2 SE). Referen
 no puede bajar de sqrt(sigma_alfa^2 + sigma_eps^2) ~ 1.0 en RMSE, porque alfa_i de un jugador
 nuevo no se conoce; una mejora grande del boosting seria una mejora sobre esa base.
 
+MUESTRA FINAL (28/11/2026): pasar las MISMAS opciones de muestra que a nl01 (--companieros-previo --solo-minutos-solidos
+--solo-datos-completos, y --excluir-temporadas si se uso); si no coinciden las filas, el script se detiene.
+
 USO:
     uv run scripts/modelo_no_lineal/nl02_referente_boosting.py --etiqueta lineal_rw
     uv run scripts/modelo_no_lineal/nl02_referente_boosting.py --etiqueta lineal_rw --rapido
@@ -53,6 +56,8 @@ import pandas as pd
 _RAIZ_SCRIPTS = Path(__file__).resolve().parents[1]  # scripts/
 for _carpeta in ("config", "dataset", "eda", "diagnosticos", "modelado", "modelo_no_lineal"):
     sys.path.insert(0, str(_RAIZ_SCRIPTS / _carpeta))
+
+import nl00_muestra as nl00  # noqa: E402  (muestra final, compartida con nl01 y nl02b)
 
 GRILLA = {
     "learning_rate": [0.05],
@@ -187,6 +192,7 @@ def main(argv=None):
                         help="Variables (o bloques ctx/rend/atr) que el boosting NO usa. Para el control de fuga: "
                              "companieros_valor_promedio, o ctx. Correr nl01 con las mismas exclusiones (--quitar-variable / --quitar-contexto).")
     parser.add_argument("--rapido", action="store_true", help="Grilla minima (prueba de humo).")
+    nl00.agregar_argumentos(parser)  # tiene que coincidir con la corrida de nl01 (se verifica fila por fila)
     args, desconocidos = parser.parse_known_args(argv)
     if desconocidos:
         raise SystemExit(f"Opciones no reconocidas: {desconocidos}. Revisar que el script este actualizado (ver --help).")
@@ -200,7 +206,7 @@ def main(argv=None):
         raise SystemExit(f"No existe {ruta_nl01}: correr primero nl01 con --etiqueta {args.etiqueta}.")
     ruta_reports = config.ruta_reports_script(Path(__file__).stem)
 
-    d, meta = m02.preparar_datos(e08.cargar_dataset_modelado(), verbose=False)
+    d, meta = nl00.cargar_muestra(args, verbose=False)
     lin = pd.read_csv(ruta_nl01)
     df = d["df"].reset_index(drop=True)
     y = d["y"] + meta["media_y"]

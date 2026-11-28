@@ -37,10 +37,11 @@ El proyecto busca separar la **calidad individual** de un jugador joven del **ef
 | Persistencia de los errores (`m05`) | Hecho: el semivariograma de los residuos de efectos fijos ajusta casi perfecto con un AR(1) (ρ = 0,84, pendiente implicada −0,080). El Wooldridge no cierra (observado −0,03) por la asimetría de las tripletas (Sx/Sy = 1,87) y porque los errores son más variables a los 19 años que a los 22. Se mantiene el AR(1); queda opcional que el desvío del AR dependa de la edad |
 | Porteros y H2 | Hecho: los porteros se mantienen en el modelo. H2 tiene apoyo en las pendientes de rendimiento por posición (`--mas pos_x_rend`, +49, 3,4 SE) y no en el contexto por posición (−13) |
 | Reputación del club vendedor (`m06`) | Hecho (`--mas reputacion_vendedor`, `reputacion_vendedor_wb`, `--solo-con-reputacion`): aporta, sobre todo entre jugadores; se recomienda como extensión y no como parte del modelo base |
-| Modelos no lineales (`nl01`–`nl04b`) | Hecho: el boosting gana moderadamente (7 a 13 %), sobre todo por curvas y por los minutos jugados. Repetir con calma las corridas del boosting queda pendiente (ver `entregables/modelo_no_lineal`) |
+| Modelos no lineales (`nl01`–`nl04b`) | Hecho, con corridas completas sobre el modelo final (`nl01`, `nl02`, `nl02b`; ver `scripts/modelo_no_lineal`): sin contexto, el boosting mejora el error de predicción en jugadores nuevos 4,3 % y el random forest 3,0 %. Con contexto la mejora es de ~30 %, pero es el club-temporada que los modelos flexibles reconocen (el lineal no puede), así que no sirve para comparar. Los porcentajes de 7 a 13 % eran de pruebas de humo (ver `entregables/modelo_no_lineal`) |
+| Perfiles de jugador e interacción contexto × producción (`clusters_perfiles_jugador`, `nl04c`; exploratorio) | Hecho. K-means sobre rendimiento, edad y posición no encuentra grupos naturales (silueta ≤ 0,16; sin codo; el 71 % de los jugadores con varias filas cambia de perfil), pero el efecto del éxito del club crece con la producción. Contraste formal en el modelo bayesiano (`m03 --mas ctx_x_prod`): ΔELPD +38 a +40 en jugadores nuevos (3,7 SE; 0 divergencias con target_accept 0.99); coeficiente de la interacción +0,076 (94 %: 0,060 a 0,091). El éxito del club pesa +14 % del valor con producción baja (p10) y +34 % con alta (p90). Valor de compañeros × producción: sin diferencia clara. Hipótesis surgida de los mismos datos: se presenta como hallazgo exploratorio |
 | Redacción | Pendiente |
 
-**Próximos pasos:** reunión con Alan (07/12), validación cruzada con AR(1) y desvío del AR por edad (opcionales), repetir las corridas del boosting, random forest y boosting con efecto por jugador como segunda vara, y clusters como prueba adicional. El cronograma se reestima para la entrega de marzo de 2027.
+**Próximos pasos:** reunión con Alan (07/12), validación cruzada con AR(1) y desvío del AR por edad (opcionales), boosting con efecto por jugador como comparación más justa (opcional) y, según lo que diga Alan, confirmar la interacción éxito del club × producción con otra especificación (por ejemplo, por posición). El cronograma se reestima para la entrega de marzo de 2027.
 
 ## Estructura del repositorio
 
@@ -50,7 +51,7 @@ scripts/
   dataset/       d01–d10: pipeline de construcción de datos
   eda/           e01–e08: análisis exploratorio (no modifica datos)
   modelado/      m01–m0X: dataset de modelado y modelos
-  modelo_no_lineal/  nl01–nl04b: revisión de no linealidad (referente de boosting, splines); ver su README
+  modelo_no_lineal/  nl01–nl04c: revisión de no linealidad (referente de boosting, splines); ver su README
   diagnosticos/  consultas puntuales de auditoría
   entorno/       scripts de setup (PowerShell)
 entregables/     documentos para el tutor, por etapa (dataset, eda, diagnosticos, modelado, modelo_no_lineal)

@@ -19,6 +19,9 @@ SALIDAS (reports/nl01_predicciones_lineal/):
     <etiqueta>_elpd_por_jugador.csv ELPD por jugador (para comparar luego con splines bayesianos)
     <etiqueta>_convergencia_pliegues.csv
 
+MUESTRA FINAL (28/11/2026): con --companieros-previo --solo-minutos-solidos --solo-datos-completos las filas son las del
+modelo final (9.182 filas, 5.341 jugadores), las mismas que m03. Sin esas opciones se lee el dataset sin filtros, como antes.
+
 USO:
     uv run scripts/modelo_no_lineal/nl01_predicciones_lineal.py --rapido                 # prueba de humo
     uv run scripts/modelo_no_lineal/nl01_predicciones_lineal.py --temporada rw --objetivo-aceptacion 0.97 --tune 2000 --draws 2000 --etiqueta lineal_rw
@@ -45,6 +48,8 @@ _RAIZ_SCRIPTS = Path(__file__).resolve().parents[1]  # scripts/
 for _carpeta in ("config", "dataset", "eda", "diagnosticos", "modelado", "modelo_no_lineal"):
     sys.path.insert(0, str(_RAIZ_SCRIPTS / _carpeta))
 
+import nl00_muestra as nl00  # noqa: E402  (muestra final, compartida con nl02 y nl02b)
+
 
 def tabla_predicciones(d, meta, pliegue_fila, mu_lineal):
     """Predicciones por fila en escala original. `d["y"]` esta centrado: se le suma media_y."""
@@ -70,6 +75,7 @@ def main(argv=None):
                         help="Variables de contexto a sacar del modelo (ej. companieros_valor_promedio).")
     parser.add_argument("--quitar-contexto", action="store_true", dest="quitar_contexto",
                         help="Saca todo el bloque de contexto del modelo.")
+    nl00.agregar_argumentos(parser)  # muestra final: --companieros-previo, --solo-minutos-solidos, --solo-datos-completos, --excluir-temporadas
     parser.add_argument("--etiqueta", default=None)
     parser.add_argument("--objetivo-aceptacion", type=float, default=0.95)
     parser.add_argument("--draws", type=int, default=None)
@@ -94,7 +100,7 @@ def main(argv=None):
     etiqueta = args.etiqueta or f"lineal_{args.temporada}_k{k}" + ("_mun" if args.mundlak else "") + sufijo
     ruta_reports = config.ruta_reports_script(Path(__file__).stem)
 
-    d, meta = m02.preparar_datos(e08.cargar_dataset_modelado())
+    d, meta = nl00.cargar_muestra(args)
     if args.quitar_contexto:
         d = m03.quitar_bloque(d, "ctx", meta)
     for v in args.quitar_variable:

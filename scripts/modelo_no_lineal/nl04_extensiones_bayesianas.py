@@ -29,6 +29,14 @@ PAQUETES (cada uno se agrega solo al modelo base; "todo" los agrega juntos):
                     coeficientes comunes (si se dividieran, las posiciones chicas, como arquero, quedarian
                     muy encogidas). Se usan desde m03 con --mas (ver m03).
 
+  ctx_x_prod        (28/11/2026) interaccion exito deportivo del club (pca_exito_deportivo) x produccion ofensiva
+                    (z_participacion_produccion), las dos CONTINUAS y centradas. Una columna. Contraste formal de lo que
+                    sugirieron los clusters: si el contexto pesa mas cuando el rendimiento propio es poco informativo.
+  comp_x_prod       idem con companieros_valor_promedio x produccion (una columna).
+  ctx_x_prod_todas  las cuatro variables de contexto x produccion (cuatro columnas).
+                    Se usan desde m03 con --mas (ver m03). Signo esperado si el exito del club sirve de senal cuando la
+                    produccion informa poco: coeficiente NEGATIVO (mas produccion, menos peso del exito del club).
+
 COMO SE IMPLEMENTA: las columnas nuevas se agregan al bloque `X_atr` del modelo (su coeficiente tiene
 prior N(0, 0.5), igual que el resto). Cada columna se divide por su desvio (calculado en toda la
 muestra, sin usar y), asi el prior es comparable entre columnas. NO SE TOCA m02 NI m03. Con
@@ -78,7 +86,12 @@ PAQUETES_POS = ["pos_x_rend", "pos_x_ctx"]
 # Reputacion del club vendedor (punto 1, m06): no esta en `d` como columna; se toma de d["df"]. Requiere filas con valor
 # (ver --solo-con-reputacion en m03/m02).
 PAQUETES_VEND = ["reputacion_vendedor", "reputacion_vendedor_wb"]
-PAQUETES_TODOS = PAQUETES + PAQUETES_POS + PAQUETES_VEND
+# Interacciones contexto x produccion (continuas, centradas): se usan desde m03 con --mas.
+PAQUETES_INTER = ["ctx_x_prod", "comp_x_prod", "ctx_x_prod_todas"]
+PAQUETES_TODOS = PAQUETES + PAQUETES_POS + PAQUETES_VEND + PAQUETES_INTER
+VAR_EXITO = "pca_exito_deportivo"
+VAR_COMPANIEROS = "companieros_valor_promedio"
+VAR_PRODUCCION = "z_participacion_produccion"
 Z_CONTINUAS = ["z_goles_90", "z_asistencias_90", "z_participacion_produccion",
                "z_goles_recibidos_ajustados_90", "z_edad_debut", "z_amarillas_90"]
 CUANTILES_NUDOS = (0.25, 0.50, 0.75)
@@ -122,8 +135,33 @@ def dummies_posicion(d, meta):
     return out, meta["posiciones"][ref]
 
 
+def interaccion_ctx_prod(d, meta, variables_ctx):
+    """
+    Producto (variable de contexto centrada) x (produccion centrada), una columna por variable de contexto.
+    Se centran las dos con el promedio de la muestra para que el producto no arrastre a los efectos principales.
+    """
+    if VAR_PRODUCCION not in meta["cols_rend"]:
+        raise SystemExit(f"{VAR_PRODUCCION} no esta en las columnas de rendimiento: {meta['cols_rend']}")
+    prod = _col(d, meta, VAR_PRODUCCION)
+    prod = prod - prod.mean()
+    cols, nombres = [], []
+    for v in variables_ctx:
+        if v not in meta["cols_ctx"]:
+            raise SystemExit(f"{v} no esta en las columnas de contexto: {meta['cols_ctx']}")
+        x = d["X_ctx"][:, meta["cols_ctx"].index(v)]
+        cols.append((x - x.mean()) * prod)
+        nombres.append(f"{v}_x_{VAR_PRODUCCION}")
+    return np.column_stack(cols), nombres
+
+
 def columnas_paquete(d, meta, paquete):
     """(matriz, nombres) de un paquete, sin escalar."""
+    if paquete == "ctx_x_prod":
+        return interaccion_ctx_prod(d, meta, [VAR_EXITO])
+    if paquete == "comp_x_prod":
+        return interaccion_ctx_prod(d, meta, [VAR_COMPANIEROS])
+    if paquete == "ctx_x_prod_todas":
+        return interaccion_ctx_prod(d, meta, list(meta["cols_ctx"]))
     if paquete == "reputacion_vendedor_wb":
         _, _ = columnas_paquete(d, meta, "reputacion_vendedor")  # mismas validaciones
         x = d["df"]["reputacion_vendedor"].to_numpy(dtype=float)
@@ -160,7 +198,7 @@ def columnas_paquete(d, meta, paquete):
         return _spline_con_faltantes(d, meta, "z_goles_recibidos_ajustados_90")
     if paquete == "edad_cola":
         return bisagras(d["edad"], NUDOS_EDAD), [f"edad_sobre_{k:g}" for k in NUDOS_EDAD]
-    raise ValueError(f"Paquete desconocido: {paquete}. Opciones: {PAQUETES}")
+    raise ValueError(f"Paquete desconocido: {paquete}. Opciones: {PAQUETES_TODOS}")
 
 
 def construir_extensiones(d, meta, paquetes):
