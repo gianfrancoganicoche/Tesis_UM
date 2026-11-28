@@ -33,7 +33,7 @@
 \begin{itemize}
   \item \lead{Qué afirma:} asociaciones entre el log del valor de mercado y la edad, el contexto del club, el rendimiento y atributos del jugador, descontada una heterogeneidad inobservada y persistente de cada jugador.
   \item \lead{Qué no afirma:} causalidad (los jugadores no se asignan al azar a los clubes), ni nada sobre edades fuera de 15--23 años, ni sobre jugadores sin valuación observada.
-  \item \lead{Los tres supuestos que más pesan:} que el efecto del jugador no se correlacione con las covariables (probablemente falso para el contexto, por eso las corridas de H1 incluyen las medias por jugador de Mundlak), que los errores sean independientes en el tiempo (la evidencia dice que no, $\rho \approx 0{,}54$) y que la muestra observada no esté seleccionada de forma grave.
+  \item \lead{Los tres supuestos que más pesan:} que el efecto del jugador no se correlacione con las covariables (probablemente falso para el contexto, por eso las corridas de H1 incluyen las medias por jugador de Mundlak), que los errores sean independientes en el tiempo (la evidencia dice que no; el modelo final incorpora un AR(1) con $\rho \approx 0{,}83$) y que la muestra observada no esté seleccionada de forma grave.
 \end{itemize}
 
 Las secciones 5 y 6 detallan cómo se tratan estos supuestos, y la sección 7 resume los resultados de H1 y de las pruebas de robustez al 16 de noviembre.
@@ -139,7 +139,7 @@ Causalidad inversa y selección de club & El valor determina a qué club llega u
 \addlinespace
 Shocks comunes & El valor del jugador y el de sus compañeros comparten shocks de club, liga y mercado. El modelo base no incluye efectos de club ni de liga & Efecto de temporada (camino aleatorio) en el contraste de H1. Un efecto de club queda por discutir \\
 \addlinespace
-Correlación serial en $\varepsilon$ & Con $\rho \approx 0{,}54$ el supuesto de errores independientes falla. Los intervalos de los coeficientes con variación en el tiempo son probablemente demasiado estrechos & Componente autorregresivo o \emph{local level} en m05 \\
+Correlación serial en $\varepsilon$ & Con $\rho \approx 0{,}54$ a $0{,}94$ según la muestra el supuesto de errores independientes falla; los intervalos de los coeficientes con variación en el tiempo serían demasiado estrechos & Resuelto en parte con el AR(1) del modelo final; revisar una estructura más persistente \\
 \addlinespace
 Error de medición de la variable dependiente & Las valuaciones son estimaciones de la comunidad, se actualizan a saltos y en escalones & Verosimilitud Student-$t$ como variante de robustez \\
 \addlinespace
@@ -237,6 +237,8 @@ Sin compañeros & $+1.315$ & 55 & $+303$ & 29 \\
 Sin compañeros, con interacción (base v2) & $+1.482$ & 58 & $+400$ & 33 \\
 Compañeros sin fuga, con interacción & $+3.091$ & 83 & $+645$ & 42 \\
 Solo 450 minutos o más, compañeros sin fuga & $+1.784$ & 56 & $+254$ & 26 \\
+450 minutos o más y datos completos & $+1.529$ & 52 & $+227$ & 24 \\
+Lo anterior, solo desde 2016 & $+1.350$ & 48 & $+195$ & 23 \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -265,12 +267,54 @@ En rendimiento, la participación en producción tiene pendiente $+0{,}280$ [0,2
 
 El efecto entre jugadores de la variable de compañeros sigue siendo mucho mayor que el efecto dentro (0,83 contra 0,16) aun sin la fuga mecánica: los jugadores caros están en clubes ricos, y la variable captura esa selección. El éxito deportivo, en cambio, tiene un efecto dentro y entre casi igual. La prueba de Wooldridge en esta muestra da $\rho \approx 0{,}94$ (pendiente $-0{,}029$, error estándar 0,019; 1.479 tripletas de 1.033 jugadores), es decir, errores casi un camino aleatorio; el componente autorregresivo pasa a ser prioritario.
 
+\lead{Muestra de datos completos (27/11).} Con el mismo criterio que los minutos sólidos, se sacaron las filas sin información confiable en edad de debut y en goles recibidos, en lugar de rellenarlas con cero y marcarlas. Faltan 1.016 filas de edad de debut (9,7\,\%) y 338 de goles recibidos (3,2\,\%), 25 con ambos; quedan 9.182 filas (87\,\%) y 5.341 jugadores. La edad de debut se calcula con la primera aparición registrada, y esos datos empiezan en 2012: quien ya jugaba en 2012 queda con el debut sin determinar (corte por la izquierda). Afecta al 57\,\% de las filas de 2013, 36\,\% de 2014 y 18\,\% de 2015, y casi a nada desde 2017. Los goles recibidos solo cuentan partidos como titular y exigen un mínimo, por eso faltan en jugadores con pocas titularidades (delanteros 5,8\,\%, mediocampistas 3,2\,\%, defensores 1,3\,\%, arqueros 0,2\,\%). Con esta muestra H1 se sostiene: el contexto aporta $+1.529$ puntos (error estándar 52; 29 errores estándar), 0,166 por fila contra 0,170 antes ($\hat R \le 1{,}026$, ESS mínimo 261), y su efecto dentro del jugador es $+227$ (error estándar 24; 9 errores estándar), 15\,\% del total, igual que en la muestra anterior (14\,\%; 0,025 por fila contra 0,024; $\hat R \le 1{,}035$, ESS mínimo 247, 1 divergencia en 15 ajustes). Una advertencia: a diferencia de los minutos, las filas descartadas de 2013 a 2015 son de jugadores más valiosos (log del valor medio 14,55 contra 13,91) y algo mayores (21,7 años contra 21,2), ya establecidos antes de que empiecen los datos. La muestra pierde a los consolidados de los primeros años, lo que puede sesgar el efecto temporada de esos años. Como sensibilidad se corrió el modelo desde 2016 (7.611 filas y 4.513 jugadores, donde solo el 4\,\% de las filas tenía algún faltante); los resultados se muestran más abajo.
+
+\lead{Coeficientes con datos completos, sin y con AR(1) (27/11).} Los coeficientes casi no cambian al sacar esas filas: el efecto dentro de compañeros queda en $0{,}155$ (antes $0{,}155$), el de éxito deportivo en $0{,}200$ (antes $0{,}189$), la participación en producción en $0{,}294$ (antes $0{,}280$) y la edad de debut en $-0{,}488$ (antes $-0{,}468$). Los goles recibidos ajustados dan $0{,}001$ [$-0{,}020$; $0{,}022$], es decir, sin efecto detectable; antes aparecían con un indicador de faltante grande ($-0{,}25$) que era un artefacto de imputar con cero. El efecto entre de compañeros es $0{,}795$ contra $0{,}155$ dentro. El ajuste sin AR no cumple del todo los umbrales de convergencia ($\hat R = 1{,}017$, ESS mínimo 279 en la escala entre posiciones, 25 divergencias, 24 de ellas en una cadena); los coeficientes de contexto tienen ESS de 1.700 o más y coinciden con la corrida limpia anterior. Con AR(1) la corrida es limpia ($\hat R \le 1{,}005$, ESS mínimo 1.415, 4 divergencias en 6.000 muestras) y los parámetros del error son casi idénticos a los de la muestra anterior: $\rho = 0{,}82$, $\sigma_{ar} = 0{,}99$, $\sigma_\alpha = 0{,}15$, $\sigma_\varepsilon = 0{,}03$.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Efecto dentro del jugador (datos completos) & Sin AR & Con AR(1) [94\,\%] \\
+\midrule
+Éxito deportivo (PCA) & $0{,}200$ & $0{,}190$ [0,166; 0,216] \\
+Valor de compañeros (temporada anterior) & $0{,}155$ & $0{,}119$ [0,096; 0,141] \\
+Fase máxima alcanzada & $0{,}032$ & $0{,}027$ [0,009; 0,045] \\
+Formaciones distintas & $0{,}010$ & $0{,}007$ [$-0{,}011$; 0,025] \\
+Participación en producción & $0{,}294$ & $0{,}267$ [0,244; 0,289] \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Igual que en la muestra anterior, el AR(1) baja el efecto de compañeros (23\,\%) y el de éxito deportivo (5\,\%) sin cambiar signos ni significancia, y el efecto entre de compañeros sigue en $0{,}79$. El Wooldridge tampoco cierra: pendiente observada $-0{,}006$ contra $-0{,}096$ (sd 0,028) implicada por el modelo. Las tres salvedades de la sección anterior siguen vigentes: no hay LOO ni $\Delta$ELPD para el modelo con AR(1) y los residuos de esa corrida no sirven como diagnóstico.
+
+\lead{Sensibilidad desde 2016 (28/11).} Se repitió el ajuste sin AR con las filas de 2016 a 2025 (7.611 filas, 4.513 jugadores), para ver si perder a los consolidados de 2013 a 2015 cambia algo. No cambia: éxito deportivo $0{,}201$ [0,172; 0,232], compañeros $0{,}154$ [0,130; 0,178], formaciones distintas $0{,}004$, participación en producción $0{,}299$, edad de debut $-0{,}456$ y goles recibidos $-0{,}002$. El efecto entre de compañeros es $0{,}773$ (antes $0{,}795$). La única diferencia es la fase máxima alcanzada, que baja de $0{,}032$ [0,011; 0,052] a $0{,}021$ [$-0{,}001$; 0,043] y deja de excluir el cero, aunque por poco. El Wooldridge da $\rho \approx 0{,}94$ (pendiente $-0{,}029$; 1.008 tripletas, 716 jugadores). La convergencia es aceptable pero no perfecta ($\hat R \le 1{,}015$, ESS mínimo 230 en la escala entre posiciones, 0 divergencias). Los efectos de temporada de 2013 a 2015 quedan sin datos y solo reflejan la distribución a priori. El contexto sigue aportando en esta muestra: $+1.350$ en total (error estándar 48; 28 errores estándar) y $+195$ dentro del jugador (23; 9 errores estándar), 14\,\% del total, casi igual que con 2013 a 2015 incluidos (15\,\%). La convergencia de los ajustes de validación cruzada es imperfecta ($\hat R \le 1{,}038$, ESS mínimo 217, 0 divergencias).
+
+\lead{Error con memoria: modelo con AR(1) (27/11).} Como la prueba de Wooldridge dio $\rho \approx 0{,}94$, se agregó al modelo final un error AR(1) por jugador, además del efecto fijo del jugador y del ruido. Una primera versión con una variable latente por fila colapsó ($\hat R = 2{,}2$, $\sigma_\varepsilon \to 0$, residuos casi nulos). La versión final integra la parte aleatoria jugador por jugador: $y_i \sim N(\mu_i,\ \sigma_\alpha^2 \mathbf{1}\mathbf{1}^\top + \sigma_{ar}^2 R(\rho) + \sigma_\varepsilon^2 I)$ con $R(\rho)_{st} = \rho^{|s-t|}$ (la brecha en temporadas admite huecos). Converge: $\hat R \le 1{,}003$, ESS mínimo 1.092 y 4 divergencias en 6.000 muestras (el ruido blanco queda cerca de cero). Casi toda la varianza no explicada es un proceso persistente: $\rho = 0{,}83$, $\sigma_{ar} = 0{,}98$, con efecto fijo de jugador chico ($\sigma_\alpha = 0{,}13$) y ruido casi nulo ($\sigma_\varepsilon = 0{,}03$).
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Efecto dentro del jugador & Sin AR & Con AR(1) [94\,\%] \\
+\midrule
+Éxito deportivo (PCA) & $0{,}189$ & $0{,}178$ [0,155; 0,201] \\
+Valor de compañeros (temporada anterior) & $0{,}155$ & $0{,}121$ [0,100; 0,142] \\
+Fase máxima alcanzada & $0{,}036$ & $0{,}030$ [0,014; 0,047] \\
+Formaciones distintas & $0{,}005$ & $0{,}003$ [$-0{,}013$; 0,019] \\
+Participación en producción & $0{,}279$ & $0{,}252$ [0,231; 0,271] \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Los efectos de contexto mantienen signo y significancia: el de compañeros baja 22\,\% y el de éxito deportivo 6\,\%. La diferencia entre-dentro de compañeros sigue en $0{,}70$ (efecto entre $0{,}82$), de modo que la selección por club rico persiste. La conclusión sobre H1 no depende de la autocorrelación. Tres salvedades: (a) el Wooldridge no cierra del todo, ya que la pendiente observada es $-0{,}008$ y la que implica el modelo ajustado es $-0{,}096$ (sd 0,022), es decir, los datos son algo más persistentes que un AR(1) con $\rho = 0{,}83$ (puede ser selección de las tripletas, que son jugadores con tres temporadas seguidas de 450 minutos o más, o hacer falta una estructura más persistente); (b) con ruido casi nulo los residuos de esta corrida no sirven como diagnóstico de ajuste; (c) no hay LOO ni $\Delta$ELPD con este modelo, y la validación cruzada llevaría más de 30 horas, así que la evidencia de robustez es la comparación de coeficientes.
+
 \lead{Robustez por temporadas} (base completa, total; EE entre paréntesis): sin 2019--2020 $+2.472$ (71), sin 2021 $+2.773$ (76), sin 2024 $+2.706$ (78), sin 2019--2021 $+2.261$ (66). El efecto dentro del jugador, donde se calculó, es $+374$ sin 2019--2020 y $+523$ sin 2024. La temporada 2021 tiene una anomalía de datos (faltan filas de pocos minutos), por eso se probó aparte.
 
 \lead{Interacción de minutos.} Permitir que el efecto del rendimiento sea distinto con menos de 450 minutos mejora la predicción de jugadores nuevos en $+591$ (error estándar 37) con la variable de compañeros, y en $+551$ sin ella. En el ajuste con todos los datos, la participación en producción tiene pendiente $+0{,}30$ con 450 minutos o más y $-0{,}55$ con menos (por desvío estándar, en log del valor); goles y asistencias son pequeñas y colineales con ella, y sumadas dan alrededor de $+0{,}16$ contra $-0{,}41$. El modelo base promedia efectos de signo contrario. El signo negativo con pocos minutos no está explicado: el ruido de medición atenuaría hacia cero, no invertiría el signo. Pendiente revisar la relación cruda antes de incluir la interacción.
 
 \lead{Tendencia temporal.} La suba de unos 7\,\% por año del efecto de temporada no se interpreta como inflación. En el análisis de octubre, la suba total ajustada por edad es de $+4{,}2$\,\% por año, que se descompone en $-1{,}1$ dentro de los jugadores y $+5{,}3$ por recambio de la muestra, con la salvedad de que el perfil por edad transversal está sesgado por supervivencia. Además, edad, período y cohorte son colineales. El efecto de temporada es un control de tendencia.
 
-\lead{Pendientes.} (i) revisar la relación cruda de la participación con pocos minutos (signo negativo sin explicar), que queda como análisis aparte; (ii) revisar los coeficientes del modelo con minutos sólidos; (iii) calcular el efecto dentro del jugador para las variantes sin 2021 y sin 2019--2021; (iv) incorporar el componente autorregresivo ($\rho \approx 0{,}94$ en la muestra sólida; era 0,54 sin Mundlak y 0,73 con Mundlak en la muestra completa).
+\lead{Pendientes.} (i) revisar la relación cruda de la participación con pocos minutos (signo negativo sin explicar), que queda como análisis aparte; (ii) calcular el efecto dentro del jugador para las variantes sin 2021 y sin 2019--2021; (iii) revisar la estructura de persistencia: el Wooldridge observado es más persistente que el implicado por el AR(1) ($\rho$ más alto, nivel local o efecto de selección).
 
 \end{document}

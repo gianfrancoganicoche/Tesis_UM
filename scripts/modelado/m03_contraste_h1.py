@@ -52,6 +52,13 @@ Ej.: uv run scripts/modelado/m03_contraste_h1.py --companieros-previo --mundlak 
 
 USO (una variable): uv run scripts/modelado/m03_contraste_h1.py --quitar-variable companieros_valor_promedio --temporada rw --etiqueta h1_rw_var
 
+MODELO FINAL (27/11/2026): --solo-minutos-solidos (>= 450 minutos) y --solo-datos-completos (saca las filas sin edad de
+debut o goles recibidos confiables) usan el mismo criterio que m02. --excluir-temporadas 2013 2014 2015 da la sensibilidad
+desde 2016. Se guarda <etiqueta>_marca_datos_completos.csv con la marca por fila. --quitar ctx ctx_dentro compara contra
+el modelo sin todo el contexto y sin su efecto dentro del jugador.
+--ar1: validacion cruzada con error AR(1) (ELPD por jugador = densidad conjunta de todas sus filas con la covarianza
+K del AR(1)). Verificado contra scipy; cuesta mas de 10 horas con los ajustes completos, correr solo.
+
 USO:
     uv run scripts/modelado/m03_contraste_h1.py --rapido             # prueba de humo
     uv run scripts/modelado/m03_contraste_h1.py                      # K=5, 1000/1000, 4 cadenas
@@ -167,6 +174,30 @@ def filtrar_minutos_solidos(d, meta, umbral):
     return sub, meta_sub, mascara
 
 
+def filtrar_datos_completos(d, meta):
+    """
+    Se queda solo con las filas donde `z_edad_debut` y `z_goles_recibidos_ajustados_90` tienen dato confiable
+    (los indicadores falta_* valen 0). Mismo criterio que los minutos solidos: las filas sin informacion
+    confiable salen del modelo, en lugar de rellenarlas con cero y marcarlas. Recalcula Mundlak y saca las
+    columnas de rendimiento que quedan constantes (los indicadores falta_*). Devuelve (d, meta, mascara).
+    """
+    faltas = [c for c in meta["cols_rend"] if c.startswith("falta_")]
+    if not faltas:
+        raise SystemExit("--solo-datos-completos: el modelo no tiene indicadores falta_* (nada que filtrar).")
+    X = d["X_rend"][:, [meta["cols_rend"].index(c) for c in faltas]]
+    mascara = ~(X == 1).any(axis=1)
+    sub, meta_sub = subconjunto(d, meta, mascara)
+    sub = recalcular_mundlak(sub, meta_sub)
+    sub["df"] = d["df"].iloc[np.flatnonzero(mascara)].reset_index(drop=True)
+    constante = np.ptp(sub["X_rend"], axis=0) == 0
+    if constante.any():
+        meta_sub = {**meta_sub, "cols_rend": [c for c, k in zip(meta_sub["cols_rend"], constante) if not k]}
+        sub["X_rend"] = sub["X_rend"][:, ~constante]
+        print(f"Columnas de rendimiento constantes tras el filtro (se sacan): "
+              f"{[c for c, k in zip(meta['cols_rend'], constante) if k]}")
+    return sub, meta_sub, mascara
+
+
 def quitar_variable(d, meta, nombre):
     """Pone en cero UNA columna del bloque de contexto (la deja sin efecto), conservando las demas."""
     if nombre not in meta["cols_ctx"]:
@@ -207,6 +238,35 @@ def elpd_jugadores(y, mu_por_draw, jug_idx, sigma_alfa, sigma_eps):
     return logsumexp(L, axis=0) - np.log(S)
 
 
+def logp_jugadores_ar1(y, mu_fija, jug_idx, temp_idx, temporadas, sigma_alfa, sigma_ar, rho, sigma_eps):
+    """
+    Log-densidad de cada jugador bajo la covarianza del modelo con --ar1:
+    sigma_alfa^2 11' + sigma_ar^2 rho^|brecha| + sigma_eps^2 I (ver m02.covarianza_ar1).
+    Agrupa a los jugadores por cantidad de filas y resuelve cada lote con Cholesky. Devuelve (J,).
+    """
+    import m02_modelo_base as m02
+
+    J = int(jug_idx.max()) + 1
+    salida = np.empty(J)
+    r = y - mu_fija
+    for n, idx, anios in m02.grupos_por_jugador(jug_idx, temp_idx, temporadas):
+        K = m02.covarianza_ar1(anios, sigma_alfa, sigma_ar, rho, sigma_eps)
+        L = np.linalg.cholesky(K)
+        z = np.linalg.solve(L, r[idx][:, :, None])[:, :, 0]
+        logdet = 2.0 * np.log(np.diagonal(L, axis1=1, axis2=2)).sum(axis=1)
+        salida[jug_idx[idx[:, 0]]] = -0.5 * (n * np.log(2 * np.pi) + logdet + (z ** 2).sum(axis=1))
+    return salida
+
+
+def elpd_jugadores_ar1(y, mu_por_draw, jug_idx, temp_idx, temporadas, dr):
+    """ELPD por jugador con --ar1: promedia la densidad conjunta de cada jugador sobre los draws."""
+    S = mu_por_draw.shape[0]
+    L = np.vstack([logp_jugadores_ar1(y, mu_por_draw[s], jug_idx, temp_idx, temporadas,
+                                      dr["sigma_alfa"][s], dr["sigma_ar"][s], dr["rho"][s], dr["sigma_eps"][s])
+                   for s in range(S)])
+    return logsumexp(L, axis=0) - np.log(S)
+
+
 def comparar(elpd_a, elpd_b):
     """delta = a - b por jugador; devuelve total, SE y la regla de 2 SE."""
     dif = np.asarray(elpd_a) - np.asarray(elpd_b)
@@ -221,7 +281,7 @@ def comparar(elpd_a, elpd_b):
 # Ajuste por pliegue
 # ---------------------------------------------------------------------------
 
-def extraer_draws(idata, usar_temporada, n_max):
+def extraer_draws(idata, usar_temporada, n_max, ar1=False):
     """Draws posteriores (submuestreados) con el draw en el primer eje."""
     post = idata.posterior
     nombres = ["intercepto", "nivel_pos", "b_edad", "dev_edad", "b_ctx", "b_rend", "b_atr", "sigma_alfa", "sigma_eps"]
@@ -229,6 +289,8 @@ def extraer_draws(idata, usar_temporada, n_max):
         nombres.append("gamma")
     if "b_mun" in post:
         nombres.append("b_mun")
+    if ar1:
+        nombres += ["sigma_ar", "rho"]
     salida = {}
     for nombre in nombres:
         salida[nombre] = post[nombre].stack(s=("chain", "draw")).transpose("s", ...).to_numpy()
@@ -261,7 +323,8 @@ def ajustar_y_evaluar(d_tr, meta_tr, d_te, args, etiqueta_modelo, pliegue):
     import pymc as pm
     import m02_modelo_base as m02
 
-    modelo, _, usar_temporada = m02.construir_modelo(d_tr, meta_tr, args.grado_edad, args.temporada, "normal", mundlak=args.mundlak)
+    modelo, _, usar_temporada = m02.construir_modelo(d_tr, meta_tr, args.grado_edad, args.temporada, "normal",
+                                                     mundlak=args.mundlak, ar1=args.ar1)
     tune, draws, chains = (500, 500, 2) if args.rapido else (1000, 1000, 4)
     tune, draws, chains = args.tune or tune, args.draws or draws, args.cadenas or chains
     kw = {"nuts_sampler": "nutpie"} if args.muestreador == "nutpie" else {}
@@ -276,9 +339,12 @@ def ajustar_y_evaluar(d_tr, meta_tr, d_te, args, etiqueta_modelo, pliegue):
             "rhat_max": float(resumen[c_rhat].max()) if c_rhat else np.nan,
             "ess_bulk_min": float(resumen[c_ess].min()) if c_ess else np.nan,
             "divergencias": int(idata.sample_stats["diverging"].sum())}
-    dr = extraer_draws(idata, usar_temporada, args.draws_evaluacion)
+    dr = extraer_draws(idata, usar_temporada, args.draws_evaluacion, ar1=args.ar1)
     mu = mu_fijo_por_draw(dr, d_te, args.grado_edad, usar_temporada)
-    elpd = elpd_jugadores(d_te["y"], mu, d_te["jug_idx"], dr["sigma_alfa"], dr["sigma_eps"])
+    if args.ar1:
+        elpd = elpd_jugadores_ar1(d_te["y"], mu, d_te["jug_idx"], d_te["temp_idx"], meta_tr["temporadas"], dr)
+    else:
+        elpd = elpd_jugadores(d_te["y"], mu, d_te["jug_idx"], dr["sigma_alfa"], dr["sigma_eps"])
     return elpd, conv
 
 
@@ -299,7 +365,7 @@ def diagnosticar_pliegue(dm, meta, pliegue_fila, f, args, ruta_reports, etiqueta
 
     te = pliegue_fila == f
     d_tr, meta_tr = subconjunto(dm, meta, ~te)
-    modelo, _, _ = m02.construir_modelo(d_tr, meta_tr, args.grado_edad, args.temporada, "normal", mundlak=args.mundlak)
+    modelo, _, _ = m02.construir_modelo(d_tr, meta_tr, args.grado_edad, args.temporada, "normal", mundlak=args.mundlak, ar1=args.ar1)
     tune, draws, chains = (500, 500, 2) if args.rapido else (1000, 1000, 4)
     tune, draws, chains = args.tune or tune, args.draws or draws, args.cadenas or chains
     kw = {"nuts_sampler": "nutpie"} if args.muestreador == "nutpie" else {}
@@ -354,9 +420,15 @@ def main(argv=None):
                         help="Modelo solo con filas de >= --umbral-minutos minutos (por defecto 450). Guarda en reports/ "
                              "una tabla con la marca de cada fila (solida o no) y cuenta cuantas quedan.")
     parser.add_argument("--umbral-minutos", type=float, default=450.0, dest="umbral_minutos")
+    parser.add_argument("--solo-datos-completos", action="store_true", dest="solo_datos_completos",
+                        help="Saca las filas sin edad de debut o sin goles recibidos confiables (mismo criterio que los minutos "
+                             "solidos). Guarda en reports/ una tabla con la marca de cada fila y cuenta cuantas quedan.")
     parser.add_argument("--diagnostico-pliegue", type=int, default=None, dest="diagnostico_pliegue",
                         help="Solo diagnostico de convergencia: ajusta el modelo completo en ese pliegue (1..K) y sale. "
                              "Usar con los mismos flags de la corrida, y variar --objetivo-aceptacion, --tune, --draws.")
+    parser.add_argument("--ar1", action="store_true",
+                        help="Todos los modelos llevan error AR(1) por jugador (verosimilitud marginal por jugador, ver m02 --ar1). "
+                             "El ELPD de cada jugador nuevo es la densidad conjunta de todas sus filas. Muy lento: ~1 h por ajuste.")
     parser.add_argument("--temporada", choices=["ninguno", "rw"], default="ninguno")
     parser.add_argument("--grado-edad", type=int, default=2)
     parser.add_argument("--mundlak", action="store_true",
@@ -386,7 +458,9 @@ def main(argv=None):
         + ("_base_sin_" + "_".join(args.base_sin_variables) if args.base_sin_variables else "") \
         + ("_ext_" + "_".join(args.extension) if args.extension else "") \
         + ("_comp_prev" if args.companieros_previo else "") \
-        + (f"_min{int(args.umbral_minutos)}" if args.solo_minutos_solidos else "")
+        + (f"_min{int(args.umbral_minutos)}" if args.solo_minutos_solidos else "") \
+        + ("_completos" if args.solo_datos_completos else "") \
+        + ("_ar1" if args.ar1 else "")
     ruta_reports = config.ruta_reports_script(Path(__file__).stem)
 
     dataset = e08.cargar_dataset_modelado()
@@ -426,6 +500,24 @@ def main(argv=None):
         d, meta, mascara_min = filtrar_minutos_solidos(d, meta, args.umbral_minutos)
         ids_fila = ids_fila[mascara_min]
         print(f"Quedan {int(mascara_min.sum())} filas y {meta['n_jugadores']} jugadores (de {n0} filas y {j0} jugadores).")
+    if args.solo_datos_completos:
+        df_c = d["df"]
+        faltas = [c for c in meta["cols_rend"] if c.startswith("falta_")]
+        Xf = d["X_rend"][:, [meta["cols_rend"].index(c) for c in faltas]]
+        marca_c = pd.DataFrame({"player_id": df_c["player_id"].to_numpy(), "season": df_c["season"].to_numpy(),
+                                "posicion": df_c["posicion_amplia_predominante"].to_numpy()})
+        for j, c in enumerate(faltas):
+            marca_c[c] = Xf[:, j] == 1
+        marca_c["dato_completo"] = ~(Xf == 1).any(axis=1)
+        marca_c.to_csv(ruta_reports / f"{etiqueta}_marca_datos_completos.csv", index=False)
+        n1, j1 = len(marca_c), marca_c["player_id"].nunique()
+        print(f"\nDatos completos: {int(marca_c['dato_completo'].sum())} de {n1} filas ({marca_c['dato_completo'].mean():.1%}).")
+        print("  Filas con faltante por variable:", {c: int(marca_c[c].sum()) for c in faltas})
+        print("  Por temporada (% de filas con dato completo):")
+        print((marca_c.groupby("season")["dato_completo"].mean() * 100).round(1).to_string())
+        d, meta, mascara_c = filtrar_datos_completos(d, meta)
+        ids_fila = ids_fila[mascara_c]
+        print(f"Quedan {int(mascara_c.sum())} filas y {meta['n_jugadores']} jugadores (de {n1} filas y {j1} jugadores).")
     if args.excluir_temporadas:
         d, meta, mascara = filtrar_temporadas(d, meta, args.excluir_temporadas)
         ids_fila = ids_fila[mascara]

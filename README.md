@@ -13,39 +13,42 @@ El proyecto busca separar la **calidad individual** de un jugador joven del **ef
   - variables de rendimiento individual y atributos del jugador,
   - un efecto aleatorio por jugador (α_i) con contracción (*shrinkage*).
   - Efecto temporal γ_t como paseo aleatorio (`--temporada rw`).
+  - Error con memoria (`--ar1`): error AR(1) por jugador, integrado jugador por jugador (verosimilitud marginal), porque la prueba de Wooldridge da ρ ≈ 0,94.
   - Chequeo de Mundlak (`--mundlak`): promedios por jugador de las covariables que varían en el tiempo, para separar el efecto dentro del efecto entre jugadores.
 - **Hipótesis central (H1):** el contexto de equipo y liga explica varianza significativa del valor de los sub-23 más allá de la curva de edad. Se contrasta comparando modelos con y sin contexto (LOO / ΔELPD, agrupado por jugador).
-- **Variante autorregresiva:** agrega `log_valor_previo` (último valor registrado antes de la temporada) y `rezago_previo` (antigüedad de esa valuación). No forma parte del modelo base.
+- **Variante con valor previo:** agrega `log_valor_previo` (último valor registrado antes de la temporada) y `rezago_previo` (antigüedad de esa valuación). No forma parte del modelo base: se priorizaron los errores con memoria (`--ar1`) sobre el rezago, por el sesgo de Nickell.
+- **Modelo final (decisiones del 25/11 y 27/11):** solo filas con 450 minutos o más (`--solo-minutos-solidos`), compañeros sin fuga (`--companieros-previo`), sin las filas sin edad de debut o goles recibidos confiables (`--solo-datos-completos`), Mundlak y camino aleatorio de temporada. Quedan 9.182 filas y 5.341 jugadores.
 
 **Datos:** dataset público de Kaggle `davidcariboo/player-scores` (Transfermarkt). El snapshot se congela localmente con `d01`; el resto del pipeline lee solo de esa copia.
 
 ## Estado del proyecto
 
-Última actualización: 2026-11-13.
+Última actualización: 2026-11-28.
 
 | Bloque | Estado |
 |---|---|
-| Pipeline de datos (`d01`–`d09`) | Terminado |
+| Pipeline de datos (`d01`–`d10`) | Terminado (`d10`: compañeros sin fuga, valor del plantel de la temporada anterior) |
 | Análisis exploratorio (`e01`–`e08`) | Terminado |
 | Dataset de modelado (`m01`) | Terminado |
-| Modelo base (`m02`) | Terminado: con y sin efecto de temporada, y con chequeo de Mundlak (`--mundlak`). El ESS mínimo (~230) corresponde al desvío entre posiciones y no afecta a los coeficientes interpretados |
-| Contraste de H1 (`m03`) | Hecho: ΔELPD +2.081 (26 SE) sin Mundlak. Con Mundlak: +2.896 (36 SE) sacando todo el contexto y +556 (14 SE) sacando solo el efecto dentro del jugador. Falta la robustez temporal |
-| Chequeo de Mundlak | Hecho: el efecto individual no es independiente del contexto; el efecto de los compañeros dentro del jugador (0,22) es la mitad del efecto sin Mundlak (0,42) |
-| Modelos no lineales (`nl01`–`nl02`) | Código listo; falta correrlo. Pregunta del tutor: ¿un modelo no lineal predice jugadores nuevos mejor que el lineal? |
+| Modelo base (`m02`) | Terminado: efecto de temporada (`--temporada rw`), Mundlak (`--mundlak`), error AR(1) (`--ar1`), filtros de minutos sólidos, datos completos y temporadas (`--solo-minutos-solidos`, `--solo-datos-completos`, `--excluir-temporadas`). El ESS mínimo (~230) corresponde al desvío entre posiciones y no afecta a los coeficientes interpretados. Con `--ar1` no hay LOO ni ΔELPD (hay varias log-verosimilitudes) y los residuos no sirven de diagnóstico |
+| Contraste de H1 (`m03`) | Hecho y robusto. Modelo final (450 minutos o más, compañeros sin fuga): +1.783 (56 SE) en total y +254 (26 SE) dentro del jugador. Con datos completos: +1.529 (52) y +227 (24). Desde 2016: +1.350 (48) y +195 (23). También se repitió sin compañeros, sin fuga, sin 2019–2020, 2021 y 2024. `--ar1` también existe en `m03` (validación cruzada con AR(1), más de 10 horas), todavía sin correr |
+| Chequeo de Mundlak | Hecho: el efecto de los compañeros entre jugadores (0,8) es mucho mayor que dentro (0,16): los jugadores caros están en clubes ricos. El éxito deportivo tiene el mismo efecto dentro y entre (0,19 y 0,16) |
+| Error AR(1) | Hecho en `m02`: ρ = 0,82, casi toda la varianza no explicada es un proceso persistente; los efectos de contexto casi no cambian (compañeros baja ~23 %). El Wooldridge no cierra del todo (observado −0,006, implicado −0,096) |
+| Modelos no lineales (`nl01`–`nl04b`) | Hecho: el boosting gana moderadamente (7 a 13 %), sobre todo por curvas y por los minutos jugados. Repetir con calma las corridas del boosting queda pendiente (ver `entregables/modelo_no_lineal`) |
 | Modelos siguientes (`m04`–`m06`) | Pendientes |
 | Redacción | Pendiente |
 
-**Próximos pasos:** contraste con Mundlak sin 2019–2020 y sin 2024 (`--excluir-temporadas`), sensibilidad al prior del efecto de temporada y a la verosimilitud t, referente no lineal (gradient boosting con los mismos pliegues por jugador, documento aparte), y luego porteros (`m04`), autorregresivo (`m05`) y reputación del vendedor (`m06`). El cronograma se reestima para la entrega de marzo de 2027.
+**Próximos pasos:** revisar la estructura de persistencia de los errores (ρ más alto o nivel local), cerrar la especificación base y sumar porteros (`m04`) y reputación del vendedor (`m06`), validación cruzada con AR(1) (opcional), repetir las corridas del boosting, random forest y boosting con efecto por jugador como segunda vara, y clusters como prueba adicional. El cronograma se reestima para la entrega de marzo de 2027.
 
 ## Estructura del repositorio
 
 ```
 scripts/
   config/        rutas, constantes y estilo de gráficos
-  dataset/       d01–d09: pipeline de construcción de datos
+  dataset/       d01–d10: pipeline de construcción de datos
   eda/           e01–e08: análisis exploratorio (no modifica datos)
   modelado/      m01–m0X: dataset de modelado y modelos
-  modelo_no_lineal/  nl01–nl0X: revisión de no linealidad (referente de boosting, splines); ver su README
+  modelo_no_lineal/  nl01–nl04b: revisión de no linealidad (referente de boosting, splines); ver su README
   diagnosticos/  consultas puntuales de auditoría
   entorno/       scripts de setup (PowerShell)
 entregables/     documentos para el tutor, por etapa (dataset, eda, diagnosticos, modelado, modelo_no_lineal)
@@ -72,3 +75,13 @@ En `entregables/` están los informes de cada etapa, ordenados en subcarpetas co
 
 - EDA 1–6 (univariado y bivariado, reducción de variables, PCA de éxito deportivo, exclusión de `pct_victorias`, variables de rendimiento, auditoría de variables clave).
 - Inventario de variables (`.docx` y `.xlsx`).
+- Nota técnica del modelo base (`entregables/modelado/latex/nota_tecnica_modelo_base.tex` y `.pdf`): supuestos, coeficientes, AR(1), muestras de minutos sólidos y datos completos, y resultados de H1.
+
+## Cómo reproducir el modelo final
+
+```
+uv run scripts/modelado/m02_modelo_base.py --temporada rw --mundlak --companieros-previo --solo-minutos-solidos --solo-datos-completos --muestreador nutpie --objetivo-aceptacion 0.95 --tune 2000 --draws 1500 --etiqueta final_solidos_completos
+uv run scripts/modelado/m03_contraste_h1.py --temporada rw --mundlak --companieros-previo --solo-minutos-solidos --solo-datos-completos --objetivo-aceptacion 0.99 --tune 2000 --draws 1500 --etiqueta h1_final_completos
+```
+
+Agregar `--ar1` a `m02` para el error AR(1) (más de 1 hora) y `--quitar ctx ctx_dentro` a `m03` para el efecto dentro del jugador. Los flags desconocidos se ignoran en silencio en `m02`: conviene mirar en la salida las líneas de filas (`Datos completos...`, `Sin las temporadas...`) y la lista `NUTS[nutpie]`. Correr un solo ajuste de PyMC a la vez. Si falla guardar la traza `.nc`, correr `uv sync` (`h5netcdf` está en `pyproject.toml`).

@@ -50,7 +50,18 @@ USO:
     uv run scripts/modelado/m02_modelo_base.py                   # 1000/1000, 4 cadenas
     uv run scripts/modelado/m02_modelo_base.py --temporada rw --etiqueta b1_rw
 
-Requiere: uv add pymc arviz
+MODELO FINAL (27/11/2026): --temporada rw --mundlak --companieros-previo --solo-minutos-solidos
+--solo-datos-completos --muestreador nutpie. Opciones de muestra: --solo-minutos-solidos (>= 450 minutos),
+--solo-datos-completos (saca filas sin edad de debut o goles recibidos confiables, en vez de imputar con 0),
+--excluir-temporadas 2013 2014 2015 (sensibilidad desde 2016). Observaciones: los flags desconocidos se ignoran
+en silencio (parse_known_args), asi que hay que mirar las lineas de filas que se imprimen.
+
+--ar1 (27/11/2026): error AR(1) por jugador con memoria rho^|brecha en temporadas|. El efecto de jugador y el
+proceso AR se integran por jugador (MvNormal por grupos de jugadores con igual numero de filas, variables y_<n>);
+no se muestrea alfa. Solo verosimilitud normal. Sin LOO (varias log-verosimilitudes), sin PPC y con residuos que
+no sirven de diagnostico (sigma_eps ~ 0); el Wooldridge se compara contra la pendiente implicada por 30 simulaciones.
+
+Requiere: uv add pymc arviz nutpie
 """
 
 import argparse
@@ -524,6 +535,10 @@ def main(argv=None):
     parser.add_argument("--solo-minutos-solidos", action="store_true", dest="solo_minutos_solidos",
                         help="Solo filas con >= --umbral-minutos minutos (igual que m03).")
     parser.add_argument("--umbral-minutos", type=float, default=450.0, dest="umbral_minutos")
+    parser.add_argument("--solo-datos-completos", action="store_true", dest="solo_datos_completos",
+                        help="Saca las filas sin edad de debut o sin goles recibidos confiables (igual que m03).")
+    parser.add_argument("--excluir-temporadas", type=int, nargs="+", default=[], dest="excluir_temporadas",
+                        help="Saca las filas de esas temporadas (igual que m03), ej. --excluir-temporadas 2013 2014 2015.")
     parser.add_argument("--objetivo-aceptacion", type=float, default=0.9)
     parser.add_argument("--draws", type=int, default=None, help="Draws por cadena (por defecto 1000; 500 con --rapido).")
     parser.add_argument("--tune", type=int, default=None, help="Iteraciones de adaptacion (por defecto 1000; 500 con --rapido).")
@@ -538,7 +553,7 @@ def main(argv=None):
 
     estilo.aplicar_estilo()
     etiqueta = args.etiqueta or f"base_{args.temporada}_{args.verosimilitud}_g{args.grado_edad}" + ("_mun" if args.mundlak else "") \
-        + ("_comp_prev" if args.companieros_previo else "") + (f"_min{int(args.umbral_minutos)}" if args.solo_minutos_solidos else "") + ("_ar1" if args.ar1 else "")
+        + ("_comp_prev" if args.companieros_previo else "") + (f"_min{int(args.umbral_minutos)}" if args.solo_minutos_solidos else "") + ("_completos" if args.solo_datos_completos else "") + ("_sin" + "_".join(map(str, args.excluir_temporadas)) if args.excluir_temporadas else "") + ("_ar1" if args.ar1 else "")
     ruta_reports = config.ruta_reports_script(Path(__file__).stem)
     ruta_figuras = config.ruta_figuras_script(Path(__file__).stem)
     ruta_traza = config.REPO_ROOT / "outputs" / "modelado" / Path(__file__).stem
@@ -561,6 +576,18 @@ def main(argv=None):
         n0 = len(d["y"])
         d, meta, _ = m03.filtrar_minutos_solidos(d, meta, args.umbral_minutos)
         print(f"Minutos solidos (>= {args.umbral_minutos:.0f}): quedan {len(d['y'])} de {n0} filas y {meta['n_jugadores']} jugadores.")
+    if args.solo_datos_completos:
+        import m03_contraste_h1 as m03
+        n0 = len(d["y"])
+        d, meta, _ = m03.filtrar_datos_completos(d, meta)
+        print(f"Datos completos (edad de debut y goles recibidos confiables): quedan {len(d['y'])} de {n0} filas y {meta['n_jugadores']} jugadores.")
+    if args.excluir_temporadas:
+        import m03_contraste_h1 as m03
+        n0 = len(d["y"])
+        df_previo = d["df"]
+        d, meta, mascara_t = m03.filtrar_temporadas(d, meta, args.excluir_temporadas)
+        d["df"] = df_previo.iloc[np.flatnonzero(mascara_t)].reset_index(drop=True)  # para los residuos
+        print(f"Sin las temporadas {args.excluir_temporadas}: quedan {len(d['y'])} de {n0} filas y {meta['n_jugadores']} jugadores.")
     modelo, P_edad, usar_temporada = construir_modelo(d, meta, args.grado_edad, args.temporada, args.verosimilitud, mundlak=args.mundlak, ar1=args.ar1)
 
     tune, draws, chains = (500, 500, 2) if args.rapido else (1000, 1000, 4)
