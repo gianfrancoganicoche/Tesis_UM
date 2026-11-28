@@ -31,7 +31,7 @@ El proyecto busca separar la **calidad individual** de un jugador joven del **ef
 | Análisis exploratorio (`e01`–`e08`) | Terminado |
 | Dataset de modelado (`m01`) | Terminado |
 | Modelo base (`m02`) | Terminado: efecto de temporada (`--temporada rw`), Mundlak (`--mundlak`), error AR(1) (`--ar1`), filtros de minutos sólidos, datos completos y temporadas (`--solo-minutos-solidos`, `--solo-datos-completos`, `--excluir-temporadas`). El ESS mínimo (~230) corresponde al desvío entre posiciones y no afecta a los coeficientes interpretados. Con `--ar1` no hay LOO ni ΔELPD (hay varias log-verosimilitudes) y los residuos no sirven de diagnóstico |
-| Contraste de H1 (`m03`) | Hecho y robusto. Modelo final (450 minutos o más, compañeros sin fuga): +1.783 (56 SE) en total y +254 (26 SE) dentro del jugador. Con datos completos: +1.529 (52) y +227 (24). Desde 2016: +1.350 (48) y +195 (23). También se repitió sin compañeros, sin fuga, sin 2019–2020, 2021 y 2024. `--ar1` también existe en `m03` (validación cruzada con AR(1), más de 10 horas), todavía sin correr |
+| Contraste de H1 (`m03`) | Hecho y robusto. Modelo final (450 minutos o más, compañeros sin fuga): +1.783 (56 SE) en total y +254 (26 SE) dentro del jugador. Con datos completos: +1.529 (52) y +227 (24). Desde 2016: +1.350 (48) y +195 (23). Sin 2021: +1.458 (49) y +193 (22). Sin 2019–2021: +1.180 (43) y +129 (18), todo claro. También se repitió sin compañeros, sin fuga, sin 2019–2020 y 2024. `--ar1` también existe en `m03` (validación cruzada con AR(1), más de 10 horas), todavía sin correr |
 | Chequeo de Mundlak | Hecho: el efecto de los compañeros entre jugadores (0,8) es mucho mayor que dentro (0,16): los jugadores caros están en clubes ricos. El éxito deportivo tiene el mismo efecto dentro y entre (0,19 y 0,16) |
 | Error AR(1) | Hecho en `m02`: ρ = 0,82, casi toda la varianza no explicada es un proceso persistente; los efectos de contexto casi no cambian (compañeros baja ~23 %) |
 | Persistencia de los errores (`m05`) | Hecho: el semivariograma de los residuos de efectos fijos ajusta casi perfecto con un AR(1) (ρ = 0,84, pendiente implicada −0,080). El Wooldridge no cierra (observado −0,03) por la asimetría de las tripletas (Sx/Sy = 1,87) y porque los errores son más variables a los 19 años que a los 22. Se mantiene el AR(1); queda opcional que el desvío del AR dependa de la edad |
@@ -40,7 +40,7 @@ El proyecto busca separar la **calidad individual** de un jugador joven del **ef
 | Modelos no lineales (`nl01`–`nl04b`) | Hecho: el boosting gana moderadamente (7 a 13 %), sobre todo por curvas y por los minutos jugados. Repetir con calma las corridas del boosting queda pendiente (ver `entregables/modelo_no_lineal`) |
 | Redacción | Pendiente |
 
-**Próximos pasos:** within-effect sin 2021 y sin 2019–2021, reunión con Alan, validación cruzada con AR(1) y desvío del AR por edad (opcionales), repetir las corridas del boosting, random forest y boosting con efecto por jugador como segunda vara, y clusters como prueba adicional. El cronograma se reestima para la entrega de marzo de 2027.
+**Próximos pasos:** reunión con Alan (07/12), validación cruzada con AR(1) y desvío del AR por edad (opcionales), repetir las corridas del boosting, random forest y boosting con efecto por jugador como segunda vara, y clusters como prueba adicional. El cronograma se reestima para la entrega de marzo de 2027.
 
 ## Estructura del repositorio
 
