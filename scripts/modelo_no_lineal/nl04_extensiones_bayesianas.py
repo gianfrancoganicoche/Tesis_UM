@@ -16,6 +16,12 @@ PAQUETES (cada uno se agrega solo al modelo base; "todo" los agrega juntos):
   spline_goles_rec  idem para z_goles_recibidos_ajustados_90.
   edad_cola         cambios de pendiente de la edad a los 21 y 22 anos (la curva de edad es cuadratica
                     por posicion; nl03 mostro un tramo mas empinado a los 21-22).
+  pos_x_rend        (28/11/2026, punto 3 P3) dummies de posicion (referencia: la posicion mas frecuente) x cada
+                    variable continua de rendimiento. Pendientes de rendimiento distintas por posicion.
+  pos_x_ctx         (28/11/2026) dummies de posicion x cada variable de contexto. Efecto de contexto por posicion.
+                    Los paquetes pos_* NO se dividen por su desvio: el prior N(0, 0.5) es el mismo que el de los
+                    coeficientes comunes (si se dividieran, las posiciones chicas, como arquero, quedarian
+                    muy encogidas). Se usan desde m03 con --mas (ver m03).
 
 COMO SE IMPLEMENTA: las columnas nuevas se agregan al bloque `X_atr` del modelo (su coeficiente tiene
 prior N(0, 0.5), igual que el resto). Cada columna se divide por su desvio (calculado en toda la
@@ -61,6 +67,9 @@ for _carpeta in ("config", "dataset", "eda", "diagnosticos", "modelado", "modelo
 import m03_contraste_h1 as m03  # noqa: E402
 
 PAQUETES = ["min_x_rend", "spline_debut", "spline_goles_rec", "edad_cola"]
+# Paquetes de posicion (punto 3, P3 / H2): no estan en el conjunto por defecto de nl04; se usan desde m03 con --mas.
+PAQUETES_POS = ["pos_x_rend", "pos_x_ctx"]
+PAQUETES_TODOS = PAQUETES + PAQUETES_POS
 Z_CONTINUAS = ["z_goles_90", "z_asistencias_90", "z_participacion_produccion",
                "z_goles_recibidos_ajustados_90", "z_edad_debut", "z_amarillas_90"]
 CUANTILES_NUDOS = (0.25, 0.50, 0.75)
@@ -94,8 +103,30 @@ def _spline_con_faltantes(d, meta, variable):
     return X, nombres
 
 
+def dummies_posicion(d, meta):
+    """Dummies de posicion sin la de referencia (la mas frecuente). Devuelve (dict nombre -> 0/1, referencia)."""
+    pos = np.asarray(d["pos_idx"])
+    conteos = np.bincount(pos, minlength=len(meta["posiciones"]))
+    ref = int(conteos.argmax())
+    out = {meta["posiciones"][k]: (pos == k).astype(float) for k in range(len(meta["posiciones"]))
+           if k != ref and conteos[k] > 0}
+    return out, meta["posiciones"][ref]
+
+
 def columnas_paquete(d, meta, paquete):
     """(matriz, nombres) de un paquete, sin escalar."""
+    if paquete in ("pos_x_rend", "pos_x_ctx"):
+        dum, _ = dummies_posicion(d, meta)
+        if paquete == "pos_x_rend":
+            vars_ = [(v, _col(d, meta, v)) for v in Z_CONTINUAS if v in meta["cols_rend"]]
+        else:
+            vars_ = [(v, d["X_ctx"][:, j]) for j, v in enumerate(meta["cols_ctx"])]
+        cols, nombres = [], []
+        for pnom, pd_ in dum.items():
+            for v, x in vars_:
+                cols.append(pd_ * x)
+                nombres.append(f"{pnom}_x_{v}")
+        return np.column_stack(cols), nombres
     if paquete == "min_x_rend":
         pocos = _col(d, meta, "pocos_minutos")
         presentes = [v for v in Z_CONTINUAS if v in meta["cols_rend"]]
@@ -123,7 +154,7 @@ def construir_extensiones(d, meta, paquetes):
             if s < 1e-9:
                 print(f"AVISO: la columna {nom} no varia; se descarta.")
                 continue
-            mats.append(X[:, j] / s)
+            mats.append(X[:, j] if p in PAQUETES_POS else X[:, j] / s)
             nombres.append(f"{p}:{nom}")
     if not mats:
         raise ValueError("Ningun paquete aporto columnas.")

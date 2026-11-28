@@ -204,7 +204,7 @@ Modelo & Especificación formal & Motivo \\
 \endfoot
 m03: contraste H1 con temporada & Se suma $\gamma_t$, un camino aleatorio $\gamma_t = \gamma_{t-1} + \eta_t$, con $\eta_t \sim N(0, \sigma_\eta^2)$, $\sigma_\eta \sim$ HalfNormal con escala 0,1 y suma cero. Variantes sin 2019--2020, sin 2021, sin 2024 y sin 2019--2021 (opción \texttt{--temporada rw} del script m03) & Tendencia de residuos de $-0{,}10$ a $+0{,}14$; control de tendencia, no medida de inflación \\
 \addlinespace
-m04: porteros & Con y sin porteros, y variante con coeficientes de rendimiento y efecto de temporada por posición & N chico de porteros (831 filas), encogimiento en lugar de modelos separados \\
+m04: porteros & Con y sin porteros, y variante con coeficientes de rendimiento y efecto de temporada por posición & N chico de porteros (831 filas), encogimiento en lugar de modelos separados (corrido el 28/11: ver Porteros y Pendientes de rendimiento por posición) \\
 \addlinespace
 m05: memoria & Errores AR(1) con $\varepsilon_{it} = \rho\,\varepsilon_{i,t-1} + \nu_{it}$, o \emph{local level}, en carrera completa. El valor previo del año anterior como regresor solo como variante, por el sesgo de Nickell & $\rho \approx 0{,}54$ \\
 \addlinespace
@@ -289,6 +289,29 @@ Participación en producción & $0{,}294$ & $0{,}267$ [0,244; 0,289] \\
 Igual que en la muestra anterior, el AR(1) baja el efecto de compañeros (23\,\%) y el de éxito deportivo (5\,\%) sin cambiar signos ni significancia, y el efecto entre de compañeros sigue en $0{,}79$. El Wooldridge tampoco cierra: pendiente observada $-0{,}006$ contra $-0{,}096$ (sd 0,028) implicada por el modelo. Las tres salvedades de la sección anterior siguen vigentes: no hay LOO ni $\Delta$ELPD para el modelo con AR(1) y los residuos de esa corrida no sirven como diagnóstico.
 
 \lead{Sensibilidad desde 2016 (28/11).} Se repitió el ajuste sin AR con las filas de 2016 a 2025 (7.611 filas, 4.513 jugadores), para ver si perder a los consolidados de 2013 a 2015 cambia algo. No cambia: éxito deportivo $0{,}201$ [0,172; 0,232], compañeros $0{,}154$ [0,130; 0,178], formaciones distintas $0{,}004$, participación en producción $0{,}299$, edad de debut $-0{,}456$ y goles recibidos $-0{,}002$. El efecto entre de compañeros es $0{,}773$ (antes $0{,}795$). La única diferencia es la fase máxima alcanzada, que baja de $0{,}032$ [0,011; 0,052] a $0{,}021$ [$-0{,}001$; 0,043] y deja de excluir el cero, aunque por poco. El Wooldridge da $\rho \approx 0{,}94$ (pendiente $-0{,}029$; 1.008 tripletas, 716 jugadores). La convergencia es aceptable pero no perfecta ($\hat R \le 1{,}015$, ESS mínimo 230 en la escala entre posiciones, 0 divergencias). Los efectos de temporada de 2013 a 2015 quedan sin datos y solo reflejan la distribución a priori. El contexto sigue aportando en esta muestra: $+1.350$ en total (error estándar 48; 28 errores estándar) y $+195$ dentro del jugador (23; 9 errores estándar), 14\,\% del total, casi igual que con 2013 a 2015 incluidos (15\,\%). La convergencia de los ajustes de validación cruzada es imperfecta ($\hat R \le 1{,}038$, ESS mínimo 217, 0 divergencias).
+
+\lead{Porteros (28/11).} Se repitió el ajuste final sin arqueros (8.814 filas y 5.094 jugadores; salen 368 filas y 247 jugadores) para ver si distorsionan algo. No cambian nada: éxito deportivo $0{,}206$ (con porteros $0{,}200$), compañeros $0{,}158$ ($0{,}155$), fase máxima $0{,}033$ ($0{,}032$), participación en producción $0{,}308$ ($0{,}294$) y edad de debut $-0{,}468$ ($-0{,}488$). Los goles recibidos siguen sin efecto ($0{,}003$) y el efecto entre de compañeros queda en $0{,}79$. El Wooldridge da $\rho \approx 0{,}93$. Convergencia: $\hat R \le 1{,}024$, ESS mínimo 198 en la escala entre posiciones y 11 divergencias en 6.000 muestras, sin afectar a los coeficientes. Con el mismo criterio que los minutos y los datos completos (si hay información confiable se conserva), los porteros se mantienen en el modelo con su propio nivel por posición; estimar solo porteros no se justifica con 368 filas.
+
+\lead{Pendientes de rendimiento por posición, la prueba de H2 (28/11).} Se agregaron al modelo final las interacciones entre la posición (referencia: defensor) y cada variable de rendimiento (18 columnas), y se midió la predicción de jugadores nuevos con las mismas 5 particiones por jugador. La diferencia de ELPD es $+49$ (error estándar 14; 3,4 errores estándar) a favor de las pendientes por posición. Con el contexto por posición (12 columnas) es $-13$ (error estándar 6; $-2{,}1$ errores estándar): no aporta, y el efecto del contexto se comporta igual en todas las posiciones. Como control, en la misma corrida el efecto dentro del jugador del contexto da $+226$ (error estándar 24), igual que antes ($+227$). Con el ajuste final y las interacciones de rendimiento ($\hat R \le 1{,}017$, ESS mínimo 180 en la escala entre posiciones, 0 divergencias con aceptación 0,99) los coeficientes de contexto no se mueven ($0{,}194$; $0{,}156$; $0{,}010$; $0{,}034$). La Tabla siguiente muestra las pendientes netas (base más interacción).
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Pendiente (log del valor por desvío) & Defensor & Mediocampista & Delantero & Arquero \\
+\midrule
+Goles por 90 & $-0{,}13$ & $-0{,}10$ & $+0{,}02$ & $-0{,}31$ \\
+Asistencias por 90 & $-0{,}14$ & $-0{,}12$ & $-0{,}05$ & $-0{,}27$ \\
+Participación en producción & $+0{,}27$ & $+0{,}36$ & $+0{,}32$ & $+0{,}22$ \\
+\emph{Suma de las tres} & $0{,}00$ & $+0{,}14$ & $+0{,}29$ & $-0{,}36$ \\
+Goles recibidos ajustados & $-0{,}01$ & $0{,}00$ & $+0{,}03$ & $-0{,}04$ \\
+Edad de debut & $-0{,}59$ & $-0{,}38$ & $-0{,}47$ & $-0{,}89$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Como goles, asistencias y participación están muy relacionadas, se leen juntas: la producción ofensiva se paga en delanteros y mediocampistas y no en defensores. Debutar antes se paga más en arqueros y menos en mediocampistas (en arqueros es la única interacción que excluye el cero). Los goles recibidos no tienen efecto en ninguna posición, ni siquiera en arqueros (intervalo con el cero adentro). Las pendientes de arquero son imprecisas (368 filas). La validación cruzada del modelo con las interacciones de rendimiento converge peor que las demás ($\hat R \le 1{,}053$, ESS mínimo 65 en un pliegue, hasta 9 divergencias por ajuste), así que $+49$ se toma como señal y no como cifra precisa; con 3,4 errores estándar la conclusión no cambia.
+
 
 \lead{Error con memoria: modelo con AR(1) (27/11).} Como la prueba de Wooldridge dio $\rho \approx 0{,}94$, se agregó al modelo final un error AR(1) por jugador, además del efecto fijo del jugador y del ruido. Una primera versión con una variable latente por fila colapsó ($\hat R = 2{,}2$, $\sigma_\varepsilon \to 0$, residuos casi nulos). La versión final integra la parte aleatoria jugador por jugador: $y_i \sim N(\mu_i,\ \sigma_\alpha^2 \mathbf{1}\mathbf{1}^\top + \sigma_{ar}^2 R(\rho) + \sigma_\varepsilon^2 I)$ con $R(\rho)_{st} = \rho^{|s-t|}$ (la brecha en temporadas admite huecos). Converge: $\hat R \le 1{,}003$, ESS mínimo 1.092 y 4 divergencias en 6.000 muestras (el ruido blanco queda cerca de cero). Casi toda la varianza no explicada es un proceso persistente: $\rho = 0{,}83$, $\sigma_{ar} = 0{,}98$, con efecto fijo de jugador chico ($\sigma_\alpha = 0{,}13$) y ruido casi nulo ($\sigma_\varepsilon = 0{,}03$).
 

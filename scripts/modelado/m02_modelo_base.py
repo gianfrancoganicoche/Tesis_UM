@@ -56,6 +56,9 @@ MODELO FINAL (27/11/2026): --temporada rw --mundlak --companieros-previo --solo-
 --excluir-temporadas 2013 2014 2015 (sensibilidad desde 2016). Observaciones: los flags desconocidos se ignoran
 en silencio (parse_known_args), asi que hay que mirar las lineas de filas que se imprimen.
 
+--extension pos_x_rend (28/11/2026): agrega pendientes de rendimiento por posicion (paquete de nl04) al bloque de atributos,
+para leer los coeficientes por posicion (punto 3, P3). Tambien pos_x_ctx, min_x_rend, spline_debut, spline_goles_rec, edad_cola.
+
 --ar1 (27/11/2026): error AR(1) por jugador con memoria rho^|brecha en temporadas|. El efecto de jugador y el
 proceso AR se integran por jugador (MvNormal por grupos de jugadores con igual numero de filas, variables y_<n>);
 no se muestrea alfa. Solo verosimilitud normal. Sin LOO (varias log-verosimilitudes), sin PPC y con residuos que
@@ -539,6 +542,13 @@ def main(argv=None):
                         help="Saca las filas sin edad de debut o sin goles recibidos confiables (igual que m03).")
     parser.add_argument("--excluir-temporadas", type=int, nargs="+", default=[], dest="excluir_temporadas",
                         help="Saca las filas de esas temporadas (igual que m03), ej. --excluir-temporadas 2013 2014 2015.")
+    parser.add_argument("--sin-porteros", action="store_true", dest="sin_porteros",
+                        help="P1 del punto 3: saca a los arqueros antes de armar el modelo (se recalculan estandarizaciones, Mundlak y posiciones).")
+    parser.add_argument("--solo-porteros", action="store_true", dest="solo_porteros",
+                        help="P2 del punto 3: se queda solo con los arqueros (muestra chica; con grupos de posicion de un solo nivel).")
+    parser.add_argument("--extension", nargs="+", default=[], dest="extension",
+                        help="Paquetes de nl04 que se agregan al bloque de atributos (28/11/2026), p. ej. pos_x_rend para ver los "
+                             "coeficientes de rendimiento por posicion (punto 3, P3 / H2). Aparecen en el bloque 'atributos' de la tabla.")
     parser.add_argument("--objetivo-aceptacion", type=float, default=0.9)
     parser.add_argument("--draws", type=int, default=None, help="Draws por cadena (por defecto 1000; 500 con --rapido).")
     parser.add_argument("--tune", type=int, default=None, help="Iteraciones de adaptacion (por defecto 1000; 500 con --rapido).")
@@ -553,7 +563,7 @@ def main(argv=None):
 
     estilo.aplicar_estilo()
     etiqueta = args.etiqueta or f"base_{args.temporada}_{args.verosimilitud}_g{args.grado_edad}" + ("_mun" if args.mundlak else "") \
-        + ("_comp_prev" if args.companieros_previo else "") + (f"_min{int(args.umbral_minutos)}" if args.solo_minutos_solidos else "") + ("_completos" if args.solo_datos_completos else "") + ("_sin" + "_".join(map(str, args.excluir_temporadas)) if args.excluir_temporadas else "") + ("_ar1" if args.ar1 else "")
+        + ("_comp_prev" if args.companieros_previo else "") + (f"_min{int(args.umbral_minutos)}" if args.solo_minutos_solidos else "") + ("_sinporteros" if args.sin_porteros else "") + ("_soloporteros" if args.solo_porteros else "") + ("_completos" if args.solo_datos_completos else "") + ("_sin" + "_".join(map(str, args.excluir_temporadas)) if args.excluir_temporadas else "") + ("_ext_" + "_".join(args.extension) if args.extension else "") + ("_ar1" if args.ar1 else "")
     ruta_reports = config.ruta_reports_script(Path(__file__).stem)
     ruta_figuras = config.ruta_figuras_script(Path(__file__).stem)
     ruta_traza = config.REPO_ROOT / "outputs" / "modelado" / Path(__file__).stem
@@ -570,6 +580,14 @@ def main(argv=None):
         dataset = dataset.merge(previo[["player_id", "season", "companieros_valor_previo"]],
                                 on=["player_id", "season"], how="left")
         dataset["companieros_valor_promedio"] = dataset["companieros_valor_previo"]
+    if args.sin_porteros and args.solo_porteros:
+        raise SystemExit("--sin-porteros y --solo-porteros son excluyentes.")
+    if args.sin_porteros or args.solo_porteros:
+        n_antes, j_antes = len(dataset), dataset[COL_JUGADOR].nunique()
+        es_arquero = dataset[COL_POSICION].astype(str).str.lower().eq("arquero")
+        dataset = dataset[es_arquero] if args.solo_porteros else dataset[~es_arquero]
+        print(f"{'Solo porteros' if args.solo_porteros else 'Sin porteros'}: {len(dataset)} de {n_antes} filas del dataset "
+              f"({dataset[COL_JUGADOR].nunique()} de {j_antes} jugadores), antes de los demas filtros.")
     d, meta = preparar_datos(dataset)
     if args.solo_minutos_solidos:
         import m03_contraste_h1 as m03
@@ -588,6 +606,17 @@ def main(argv=None):
         d, meta, mascara_t = m03.filtrar_temporadas(d, meta, args.excluir_temporadas)
         d["df"] = df_previo.iloc[np.flatnonzero(mascara_t)].reset_index(drop=True)  # para los residuos
         print(f"Sin las temporadas {args.excluir_temporadas}: quedan {len(d['y'])} de {n0} filas y {meta['n_jugadores']} jugadores.")
+    if args.extension:
+        sys.path.insert(0, str(_RAIZ_SCRIPTS / "modelo_no_lineal"))
+        import nl04_extensiones_bayesianas as nl04
+        invalidos = [q for q in args.extension if q not in nl04.PAQUETES_TODOS]
+        if invalidos:
+            raise SystemExit(f"Paquetes de --extension no validos: {invalidos}. Opciones: {list(nl04.PAQUETES_TODOS)}")
+        X_ext, nombres_ext = nl04.construir_extensiones(d, meta, args.extension)
+        d = nl04.con_extension(d, X_ext)
+        meta = dict(meta)
+        meta["cols_atr"] = list(meta["cols_atr"]) + nombres_ext
+        print(f"Extension {args.extension}: {len(nombres_ext)} columnas nuevas en el bloque de atributos.")
     modelo, P_edad, usar_temporada = construir_modelo(d, meta, args.grado_edad, args.temporada, args.verosimilitud, mundlak=args.mundlak, ar1=args.ar1)
 
     tune, draws, chains = (500, 500, 2) if args.rapido else (1000, 1000, 4)

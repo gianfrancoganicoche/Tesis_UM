@@ -1,0 +1,123 @@
+{
+  "media_y": 13.940742820394636,
+  "posiciones": [
+    "defensor",
+    "delantero",
+    "mediocampista"
+  ],
+  "temporadas": [
+    2013,
+    2014,
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025
+  ],
+  "n_jugadores": 5094,
+  "cols_ctx": [
+    "pca_exito_deportivo",
+    "companieros_valor_promedio",
+    "formaciones_distintas",
+    "fase_maxima_alcanzada"
+  ],
+  "cols_rend": [
+    "z_goles_90",
+    "z_asistencias_90",
+    "z_participacion_produccion",
+    "z_goles_recibidos_ajustados_90",
+    "z_edad_debut",
+    "z_amarillas_90",
+    "tuvo_roja"
+  ],
+  "cols_atr": [
+    "z_altura_cm",
+    "es_comunitario",
+    "pie_both",
+    "pie_left"
+  ],
+  "cols_mun": [
+    "mun_pca_exito_deportivo",
+    "mun_companieros_valor_promedio",
+    "mun_formaciones_distintas",
+    "mun_fase_maxima_alcanzada",
+    "mun_z_goles_90",
+    "mun_z_asistencias_90",
+    "mun_z_participacion_produccion",
+    "mun_z_goles_recibidos_ajustados_90",
+    "mun_z_amarillas_90",
+    "mun_tuvo_roja"
+  ],
+  "cols_mun_excluidas": [
+    "z_edad_debut"
+  ],
+  "razon_dentro_total": {
+    "pca_exito_deportivo": 0.5377015474548171,
+    "companieros_valor_promedio": 0.48871274185355423,
+    "formaciones_distintas": 0.5669769536180216,
+    "fase_maxima_alcanzada": 0.5768948250441265,
+    "z_goles_90": 0.6596756039031435,
+    "z_asistencias_90": 0.6626759454668343,
+    "z_participacion_produccion": 0.6582043172758196,
+    "z_goles_recibidos_ajustados_90": 0.6406412011925144,
+    "z_edad_debut": 0.06881964977974907,
+    "z_amarillas_90": 0.6227811215890963,
+    "tuvo_roja": 0.7103490821056412
+  },
+  "pie_referencia": "pie_right",
+  "escalas": {
+    "pca_exito_deportivo": {
+      "media": 0.1328962233365023,
+      "desvio": 2.355857006511387
+    },
+    "companieros_valor_promedio": {
+      "media": 3765095.6048005056,
+      "desvio": 6158886.509062801
+    },
+    "formaciones_distintas": {
+      "media": 5.513826015816744,
+      "desvio": 2.6452281192433262
+    },
+    "fase_maxima_alcanzada": {
+      "media": 0.8715571311698936,
+      "desvio": 1.476338549829191
+    },
+    "z_altura_cm": {
+      "media": -0.013493292362515449,
+      "desvio": 1.0028409606716604
+    }
+  },
+  "cascada": [
+    {
+      "paso": "dataset completo",
+      "filas": 83733,
+      "jugadores": 24756
+    },
+    {
+      "paso": "capa 3 (sub-23, primera division europea)",
+      "filas": 21043,
+      "jugadores": 11251
+    },
+    {
+      "paso": "sin las filas sin posicion",
+      "filas": 19541,
+      "jugadores": 10548
+    },
+    {
+      "paso": "con DV y edad",
+      "filas": 19541,
+      "jugadores": 10548
+    },
+    {
+      "paso": "sin faltantes en contexto/altura/pie/comunitario",
+      "filas": 18335,
+      "jugadores": 9772
+    }
+  ]
+}

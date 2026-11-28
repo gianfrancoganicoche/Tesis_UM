@@ -59,6 +59,11 @@ el modelo sin todo el contexto y sin su efecto dentro del jugador.
 --ar1: validacion cruzada con error AR(1) (ELPD por jugador = densidad conjunta de todas sus filas con la covarianza
 K del AR(1)). Verificado contra scipy; cuesta mas de 10 horas con los ajustes completos, correr solo.
 
+PUNTO 3 (28/11/2026): `--mas pos_x_rend pos_x_ctx` agrega un modelo `mas_<paquete>` = completo + pendientes por posicion
+(rendimiento o contexto) y reporta delta = mas_<paquete> - completo (> 0 favorece al paquete). Es el P3 contra P0 del plan
+y, de paso, evalua si la curva/efectos por posicion aportan (H2). Los paquetes de posicion no se dividen por su desvio.
+Con `--mas` solo, usar `--quitar` vacio no es posible: se puede pasar `--quitar ctx_dentro` (o ctx) para tener tambien esa fila.
+
 USO:
     uv run scripts/modelado/m03_contraste_h1.py --rapido             # prueba de humo
     uv run scripts/modelado/m03_contraste_h1.py                      # K=5, 1000/1000, 4 cadenas
@@ -413,6 +418,9 @@ def main(argv=None):
                         help="Variables de contexto que se sacan de TODOS los modelos (tambien del completo).")
     parser.add_argument("--extension", nargs="+", default=[], dest="extension",
                         help="Paquetes de extension de nl04 que se agregan a TODOS los modelos (ej. min_x_rend).")
+    parser.add_argument("--mas", nargs="+", default=[], dest="mas",
+                        help="Paquetes de nl04 que se prueban COMO MEJORA: se agrega un modelo 'mas_<paquete>' = completo + paquete, y "
+                             "delta = mas_<paquete> - completo (> 0 favorece al paquete). Ej. punto 3 (P3, H2): --mas pos_x_rend pos_x_ctx.")
     parser.add_argument("--companieros-previo", action="store_true", dest="companieros_previo",
                         help="Reemplaza companieros_valor_promedio por la version sin fuga (plantel de la temporada anterior, "
                              "d10_construir_companieros_previo.py). La muestra pierde las filas sin esa variable.")
@@ -460,6 +468,7 @@ def main(argv=None):
         + ("_comp_prev" if args.companieros_previo else "") \
         + (f"_min{int(args.umbral_minutos)}" if args.solo_minutos_solidos else "") \
         + ("_completos" if args.solo_datos_completos else "") \
+        + ("_mas_" + "_".join(args.mas) if args.mas else "") \
         + ("_ar1" if args.ar1 else "")
     ruta_reports = config.ruta_reports_script(Path(__file__).stem)
 
@@ -528,9 +537,9 @@ def main(argv=None):
     if args.extension:
         sys.path.insert(0, str(_RAIZ_SCRIPTS / "modelo_no_lineal"))
         import nl04_extensiones_bayesianas as nl04
-        invalidos = [p for p in args.extension if p not in nl04.PAQUETES]
+        invalidos = [p for p in args.extension if p not in nl04.PAQUETES_TODOS]
         if invalidos:
-            raise SystemExit(f"Paquetes de extension no validos: {invalidos}. Opciones: {list(nl04.PAQUETES)}")
+            raise SystemExit(f"Paquetes de extension no validos: {invalidos}. Opciones: {list(nl04.PAQUETES_TODOS)}")
         X_ext, nombres_ext = nl04.construir_extensiones(d, meta, args.extension)
         d = nl04.con_extension(d, X_ext)
         print(f"Extension en todos los modelos: {len(nombres_ext)} columnas ({', '.join(args.extension)}).")
@@ -538,6 +547,16 @@ def main(argv=None):
     pliegue_fila = asignar_pliegues(d["jug_idx"], k)
     modelos = {"completo": d, **{f"sin_{b}": quitar_bloque(d, b, meta) for b in args.quitar},
                **{f"sin_{v}": quitar_variable(d, meta, v) for v in args.quitar_variable}}
+    if args.mas:
+        sys.path.insert(0, str(_RAIZ_SCRIPTS / "modelo_no_lineal"))
+        import nl04_extensiones_bayesianas as nl04
+        invalidos = [p for p in args.mas if p not in nl04.PAQUETES_TODOS]
+        if invalidos:
+            raise SystemExit(f"Paquetes de --mas no validos: {invalidos}. Opciones: {list(nl04.PAQUETES_TODOS)}")
+        for p in args.mas:
+            X_ext, nombres_ext = nl04.construir_extensiones(d, meta, [p])
+            modelos[f"mas_{p}"] = nl04.con_extension(d, X_ext)
+            print(f"Modelo mas_{p}: {len(nombres_ext)} columnas nuevas ({', '.join(n.split(':')[-1] for n in nombres_ext[:6])}{', ...' if len(nombres_ext) > 6 else ''}).")
     print(f"\nContraste H1: {k} pliegues por jugador, modelos = {list(modelos)}, temporada = {args.temporada}")
 
     if args.diagnostico_pliegue is not None:
@@ -569,19 +588,41 @@ def main(argv=None):
     pd.DataFrame(convergencia).to_csv(ruta_reports / f"{etiqueta}_convergencia_pliegues.csv", index=False)
 
     filas = []
+    filas_mas = []
     for nombre in modelos:
         if nombre == "completo":
+            continue
+        if nombre.startswith("mas_"):
+            r = comparar(elpd[nombre], elpd["completo"])  # extension - completo: > 0 favorece a la extension
+            filas_mas.append({"extension": nombre[4:], **r,
+                              "elpd_extension": float(np.nansum(elpd[nombre])), "elpd_completo": float(np.nansum(elpd["completo"]))})
             continue
         r = comparar(elpd["completo"], elpd[nombre])
         filas.append({"completo_menos": nombre, **r,
                       "elpd_completo": float(np.nansum(elpd["completo"])), "elpd_otro": float(np.nansum(elpd[nombre]))})
     comp = pd.DataFrame(filas)
     comp.to_csv(ruta_reports / f"{etiqueta}_comparacion.csv", index=False)
+    if filas_mas:
+        comp_mas = pd.DataFrame(filas_mas)
+        comp_mas.to_csv(ruta_reports / f"{etiqueta}_extension_comparacion.csv", index=False)
 
-    print("\nResultado (delta_ELPD = completo - sin el bloque; > 0 favorece al bloque):")
-    with pd.option_context("display.width", 200, "display.float_format", "{:,.2f}".format):
-        print(comp.to_string(index=False))
-    if "ctx" not in args.quitar:
+    if len(comp):
+        print("\nResultado (delta_ELPD = completo - sin el bloque; > 0 favorece al bloque):")
+        with pd.option_context("display.width", 200, "display.float_format", "{:,.2f}".format):
+            print(comp.to_string(index=False))
+    if filas_mas:
+        print("\nExtensiones (delta_ELPD = completo + paquete - completo; > 0 favorece al paquete):")
+        with pd.option_context("display.width", 200, "display.float_format", "{:,.2f}".format):
+            print(comp_mas.to_string(index=False))
+        for _, r in comp_mas.iterrows():
+            if r["diferencia_clara"] and r["delta_elpd"] > 0:
+                v = "MEJORA la prediccion de jugadores nuevos"
+            elif r["diferencia_clara"]:
+                v = "EMPEORA la prediccion (|delta| > 2 SE)"
+            else:
+                v = "sin diferencia clara (el modelo sin el paquete alcanza)"
+            print(f"  {r['extension']:<14s} {r['delta_elpd']:>9,.1f} ({r['delta_sobre_se']:>5.1f} SE): {v}")
+    if "ctx" not in args.quitar and not args.mas:
         print("\nNota: no se incluyo sin_ctx; no se evalua la regla de H1 (solo la tabla).")
     h1 = comp[comp["completo_menos"] == "sin_ctx"]
     if len(h1):
