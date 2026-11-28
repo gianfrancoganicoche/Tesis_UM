@@ -59,6 +59,9 @@ en silencio (parse_known_args), asi que hay que mirar las lineas de filas que se
 --extension pos_x_rend (28/11/2026): agrega pendientes de rendimiento por posicion (paquete de nl04) al bloque de atributos,
 para leer los coeficientes por posicion (punto 3, P3). Tambien pos_x_ctx, min_x_rend, spline_debut, spline_goles_rec, edad_cola.
 
+--solo-con-reputacion (28/11/2026, punto 1 / m06): se queda con las filas con reputacion_vendedor; con --extension reputacion_vendedor
+y --excluir-temporadas 2013 2014 2015 2016 da el coeficiente de la reputacion del club vendedor en 2017-2025.
+
 --ar1 (27/11/2026): error AR(1) por jugador con memoria rho^|brecha en temporadas|. El efecto de jugador y el
 proceso AR se integran por jugador (MvNormal por grupos de jugadores con igual numero de filas, variables y_<n>);
 no se muestrea alfa. Solo verosimilitud normal. Sin LOO (varias log-verosimilitudes), sin PPC y con residuos que
@@ -540,6 +543,9 @@ def main(argv=None):
     parser.add_argument("--umbral-minutos", type=float, default=450.0, dest="umbral_minutos")
     parser.add_argument("--solo-datos-completos", action="store_true", dest="solo_datos_completos",
                         help="Saca las filas sin edad de debut o sin goles recibidos confiables (igual que m03).")
+    parser.add_argument("--solo-con-reputacion", action="store_true", dest="solo_con_reputacion",
+                        help="Se queda solo con las filas con reputacion_vendedor (punto 1 / m06), igual que m03. Usar con "
+                             "--extension reputacion_vendedor para ver el coeficiente.")
     parser.add_argument("--excluir-temporadas", type=int, nargs="+", default=[], dest="excluir_temporadas",
                         help="Saca las filas de esas temporadas (igual que m03), ej. --excluir-temporadas 2013 2014 2015.")
     parser.add_argument("--sin-porteros", action="store_true", dest="sin_porteros",
@@ -563,7 +569,7 @@ def main(argv=None):
 
     estilo.aplicar_estilo()
     etiqueta = args.etiqueta or f"base_{args.temporada}_{args.verosimilitud}_g{args.grado_edad}" + ("_mun" if args.mundlak else "") \
-        + ("_comp_prev" if args.companieros_previo else "") + (f"_min{int(args.umbral_minutos)}" if args.solo_minutos_solidos else "") + ("_sinporteros" if args.sin_porteros else "") + ("_soloporteros" if args.solo_porteros else "") + ("_completos" if args.solo_datos_completos else "") + ("_sin" + "_".join(map(str, args.excluir_temporadas)) if args.excluir_temporadas else "") + ("_ext_" + "_".join(args.extension) if args.extension else "") + ("_ar1" if args.ar1 else "")
+        + ("_comp_prev" if args.companieros_previo else "") + (f"_min{int(args.umbral_minutos)}" if args.solo_minutos_solidos else "") + ("_sinporteros" if args.sin_porteros else "") + ("_soloporteros" if args.solo_porteros else "") + ("_completos" if args.solo_datos_completos else "") + ("_conrep" if args.solo_con_reputacion else "") + ("_sin" + "_".join(map(str, args.excluir_temporadas)) if args.excluir_temporadas else "") + ("_ext_" + "_".join(args.extension) if args.extension else "") + ("_ar1" if args.ar1 else "")
     ruta_reports = config.ruta_reports_script(Path(__file__).stem)
     ruta_figuras = config.ruta_figuras_script(Path(__file__).stem)
     ruta_traza = config.REPO_ROOT / "outputs" / "modelado" / Path(__file__).stem
@@ -599,6 +605,11 @@ def main(argv=None):
         n0 = len(d["y"])
         d, meta, _ = m03.filtrar_datos_completos(d, meta)
         print(f"Datos completos (edad de debut y goles recibidos confiables): quedan {len(d['y'])} de {n0} filas y {meta['n_jugadores']} jugadores.")
+    if args.solo_con_reputacion:
+        import m03_contraste_h1 as m03
+        n0 = len(d["y"])
+        d, meta, _ = m03.filtrar_con_reputacion(d, meta)
+        print(f"Solo con reputacion del vendedor: quedan {len(d['y'])} de {n0} filas y {meta['n_jugadores']} jugadores.")
     if args.excluir_temporadas:
         import m03_contraste_h1 as m03
         n0 = len(d["y"])

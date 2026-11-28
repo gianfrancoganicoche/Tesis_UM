@@ -1,0 +1,2 @@
+etiqueta,filas,jugadores,rhat_max,ess_bulk_min,divergencias,elpd_loo,se_elpd_loo,p_loo,pareto_k_gt_0.7,residuo_sd,wooldridge_tripletas,wooldridge_jugadores,wooldridge_pendiente,wooldridge_se_agrupado,wooldridge_z_contra_menos_0.5,wooldridge_rho_implicado
+m06_rep_wb_coef,5607,3378,1.012606716562376,257.3302391000405,0,-5559.539852878968,63.15069994389442,2501.0409702954767,1374,0.33931491103371697,724,530,-0.0652742979261381,0.0296400907238553,14.666814151279931,0.8694514041477238

@@ -16,6 +16,12 @@ PAQUETES (cada uno se agrega solo al modelo base; "todo" los agrega juntos):
   spline_goles_rec  idem para z_goles_recibidos_ajustados_90.
   edad_cola         cambios de pendiente de la edad a los 21 y 22 anos (la curva de edad es cuadratica
                     por posicion; nl03 mostro un tramo mas empinado a los 21-22).
+  reputacion_vendedor  (28/11/2026, punto 1 / m06) reputacion del club vendedor (promedio del score de prestigio de las
+                    ligas de destino de ventas sub-23 en los 5 anos previos), centrada y dividida por su desvio. Solo
+                    sirve con --solo-con-reputacion (filas con valor); se mide en m03 con --mas reputacion_vendedor.
+  reputacion_vendedor_wb  (28/11/2026) lo mismo separado en dos columnas, como el Mundlak del contexto: el promedio de la
+                    reputacion por jugador (efecto ENTRE jugadores) y la desviacion de cada fila respecto de ese promedio
+                    (efecto DENTRO del jugador, cuando cambia de club o el club cambia de ventas).
   pos_x_rend        (28/11/2026, punto 3 P3) dummies de posicion (referencia: la posicion mas frecuente) x cada
                     variable continua de rendimiento. Pendientes de rendimiento distintas por posicion.
   pos_x_ctx         (28/11/2026) dummies de posicion x cada variable de contexto. Efecto de contexto por posicion.
@@ -69,7 +75,10 @@ import m03_contraste_h1 as m03  # noqa: E402
 PAQUETES = ["min_x_rend", "spline_debut", "spline_goles_rec", "edad_cola"]
 # Paquetes de posicion (punto 3, P3 / H2): no estan en el conjunto por defecto de nl04; se usan desde m03 con --mas.
 PAQUETES_POS = ["pos_x_rend", "pos_x_ctx"]
-PAQUETES_TODOS = PAQUETES + PAQUETES_POS
+# Reputacion del club vendedor (punto 1, m06): no esta en `d` como columna; se toma de d["df"]. Requiere filas con valor
+# (ver --solo-con-reputacion en m03/m02).
+PAQUETES_VEND = ["reputacion_vendedor", "reputacion_vendedor_wb"]
+PAQUETES_TODOS = PAQUETES + PAQUETES_POS + PAQUETES_VEND
 Z_CONTINUAS = ["z_goles_90", "z_asistencias_90", "z_participacion_produccion",
                "z_goles_recibidos_ajustados_90", "z_edad_debut", "z_amarillas_90"]
 CUANTILES_NUDOS = (0.25, 0.50, 0.75)
@@ -115,6 +124,19 @@ def dummies_posicion(d, meta):
 
 def columnas_paquete(d, meta, paquete):
     """(matriz, nombres) de un paquete, sin escalar."""
+    if paquete == "reputacion_vendedor_wb":
+        _, _ = columnas_paquete(d, meta, "reputacion_vendedor")  # mismas validaciones
+        x = d["df"]["reputacion_vendedor"].to_numpy(dtype=float)
+        j = np.asarray(d["jug_idx"])
+        media_j = (np.bincount(j, weights=x) / np.bincount(j))[j]
+        return np.column_stack([media_j - media_j.mean(), x - media_j]), ["reputacion_media_jugador", "reputacion_dentro_jugador"]
+    if paquete == "reputacion_vendedor":
+        if "df" not in d or "reputacion_vendedor" not in d["df"].columns:
+            raise SystemExit("reputacion_vendedor: el dataset no trae la columna (revisar e08.cargar_dataset_modelado).")
+        x = d["df"]["reputacion_vendedor"].to_numpy(dtype=float)
+        if np.isnan(x).any():
+            raise SystemExit(f"reputacion_vendedor: {int(np.isnan(x).sum())} filas sin valor; usar --solo-con-reputacion.")
+        return (x - x.mean())[:, None], ["reputacion_vendedor"]
     if paquete in ("pos_x_rend", "pos_x_ctx"):
         dum, _ = dummies_posicion(d, meta)
         if paquete == "pos_x_rend":

@@ -1,0 +1,3 @@
+estructura,parametros,chi2,gl,g1_ajustada,pendiente_wooldridge_implicada
+AR(1) + ruido,"[0.0, 1.0622, 0.8407]",0.022738943945529513,1,0.16925029475706946,-0.07966791856489941
+camino aleatorio + ruido (nivel local),"[0.0374, 0.2654]",0.9173835213126305,2,0.17011699315608406,-0.11001682345474195

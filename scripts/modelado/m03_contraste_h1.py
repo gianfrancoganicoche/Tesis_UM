@@ -59,6 +59,9 @@ el modelo sin todo el contexto y sin su efecto dentro del jugador.
 --ar1: validacion cruzada con error AR(1) (ELPD por jugador = densidad conjunta de todas sus filas con la covarianza
 K del AR(1)). Verificado contra scipy; cuesta mas de 10 horas con los ajustes completos, correr solo.
 
+PUNTO 1 / m06 (28/11/2026): `--solo-con-reputacion --excluir-temporadas 2013 2014 2015 2016 --mas reputacion_vendedor` compara el
+modelo final (R0) contra el mismo modelo con la reputacion del club vendedor (R2) en la misma submuestra 2017-2025 con valor.
+
 PUNTO 3 (28/11/2026): `--mas pos_x_rend pos_x_ctx` agrega un modelo `mas_<paquete>` = completo + pendientes por posicion
 (rendimiento o contexto) y reporta delta = mas_<paquete> - completo (> 0 favorece al paquete). Es el P3 contra P0 del plan
 y, de paso, evalua si la curva/efectos por posicion aportan (H2). Los paquetes de posicion no se dividen por su desvio.
@@ -155,6 +158,8 @@ def filtrar_temporadas(d, meta, excluir):
     mascara = ~np.isin(temporada_fila, list(excluir))
     sub, meta_sub = subconjunto(d, meta, mascara)
     sub = recalcular_mundlak(sub, meta_sub)  # los promedios por jugador no deben incluir las temporadas sacadas
+    if "df" in d:
+        sub["df"] = d["df"].iloc[np.flatnonzero(mascara)].reset_index(drop=True)  # para --mas reputacion_vendedor
     return sub, meta_sub, mascara
 
 
@@ -191,6 +196,27 @@ def filtrar_datos_completos(d, meta):
         raise SystemExit("--solo-datos-completos: el modelo no tiene indicadores falta_* (nada que filtrar).")
     X = d["X_rend"][:, [meta["cols_rend"].index(c) for c in faltas]]
     mascara = ~(X == 1).any(axis=1)
+    sub, meta_sub = subconjunto(d, meta, mascara)
+    sub = recalcular_mundlak(sub, meta_sub)
+    sub["df"] = d["df"].iloc[np.flatnonzero(mascara)].reset_index(drop=True)
+    constante = np.ptp(sub["X_rend"], axis=0) == 0
+    if constante.any():
+        meta_sub = {**meta_sub, "cols_rend": [c for c, k in zip(meta_sub["cols_rend"], constante) if not k]}
+        sub["X_rend"] = sub["X_rend"][:, ~constante]
+        print(f"Columnas de rendimiento constantes tras el filtro (se sacan): "
+              f"{[c for c, k in zip(meta['cols_rend'], constante) if k]}")
+    return sub, meta_sub, mascara
+
+
+def filtrar_con_reputacion(d, meta):
+    """
+    Se queda solo con las filas donde `reputacion_vendedor` tiene valor (clubes con >= 3 ventas sub-23 con score
+    en los 5 anos previos). Las filas sin valor no son azar, asi que no se imputan: el modelo base (R0) y el
+    modelo con la variable (R2) se comparan en esta misma submuestra. Recalcula Mundlak. Devuelve (d, meta, mascara).
+    """
+    if "reputacion_vendedor" not in d["df"].columns:
+        raise SystemExit("--solo-con-reputacion: el dataset no trae reputacion_vendedor.")
+    mascara = d["df"]["reputacion_vendedor"].notna().to_numpy()
     sub, meta_sub = subconjunto(d, meta, mascara)
     sub = recalcular_mundlak(sub, meta_sub)
     sub["df"] = d["df"].iloc[np.flatnonzero(mascara)].reset_index(drop=True)
@@ -441,6 +467,9 @@ def main(argv=None):
     parser.add_argument("--grado-edad", type=int, default=2)
     parser.add_argument("--mundlak", action="store_true",
                         help="Agrega el promedio por jugador de contexto y rendimiento a todos los modelos.")
+    parser.add_argument("--solo-con-reputacion", action="store_true", dest="solo_con_reputacion",
+                        help="Punto 1 / m06: se queda solo con las filas con reputacion_vendedor (no se imputa). Combinar con "
+                             "--excluir-temporadas 2013 2014 2015 2016 (cobertura >= 62 %% desde 2017) y --mas reputacion_vendedor.")
     parser.add_argument("--excluir-temporadas", type=int, nargs="+", default=[], dest="excluir_temporadas",
                         help="Temporadas a sacar de la muestra (ej. 2019 2020). Los delta solo se comparan dentro de una misma muestra.")
     parser.add_argument("--etiqueta", default=None)
@@ -462,6 +491,7 @@ def main(argv=None):
         raise SystemExit("--quitar ctx_dentro requiere --mundlak (sin promedios, equivale a --quitar ctx).")
     k = args.k or (3 if args.rapido else 5)
     etiqueta = args.etiqueta or f"h1_{args.temporada}_k{k}" + ("_mun" if args.mundlak else "") \
+        + ("_conrep" if args.solo_con_reputacion else "") \
         + ("_sin" + "_".join(map(str, args.excluir_temporadas)) if args.excluir_temporadas else "") \
         + ("_base_sin_" + "_".join(args.base_sin_variables) if args.base_sin_variables else "") \
         + ("_ext_" + "_".join(args.extension) if args.extension else "") \
@@ -527,6 +557,11 @@ def main(argv=None):
         d, meta, mascara_c = filtrar_datos_completos(d, meta)
         ids_fila = ids_fila[mascara_c]
         print(f"Quedan {int(mascara_c.sum())} filas y {meta['n_jugadores']} jugadores (de {n1} filas y {j1} jugadores).")
+    if args.solo_con_reputacion:
+        n2, j2 = len(d["y"]), meta["n_jugadores"]
+        d, meta, mascara_r = filtrar_con_reputacion(d, meta)
+        ids_fila = ids_fila[mascara_r]
+        print(f"Solo con reputacion del vendedor: quedan {int(mascara_r.sum())} de {n2} filas y {meta['n_jugadores']} de {j2} jugadores.")
     if args.excluir_temporadas:
         d, meta, mascara = filtrar_temporadas(d, meta, args.excluir_temporadas)
         ids_fila = ids_fila[mascara]
