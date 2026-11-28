@@ -383,7 +383,7 @@ def ajustar_y_evaluar(d_tr, meta_tr, d_te, args, etiqueta_modelo, pliegue):
 # Main
 # ---------------------------------------------------------------------------
 
-def diagnosticar_pliegue(dm, meta, pliegue_fila, f, args, ruta_reports, etiqueta):
+def diagnosticar_pliegue(dm, meta, pliegue_fila, f, args, ruta_reports, etiqueta, nombre_modelo="completo"):
     """
     Ajusta SOLO el modelo completo en el pliegue `f` (con los mismos flags que una corrida normal) y
     muestra donde estan los problemas de convergencia: peores parametros por R-hat y ESS, divergencias
@@ -400,7 +400,7 @@ def diagnosticar_pliegue(dm, meta, pliegue_fila, f, args, ruta_reports, etiqueta
     tune, draws, chains = (500, 500, 2) if args.rapido else (1000, 1000, 4)
     tune, draws, chains = args.tune or tune, args.draws or draws, args.cadenas or chains
     kw = {"nuts_sampler": "nutpie"} if args.muestreador == "nutpie" else {}
-    print(f"\nDiagnostico: pliegue {f + 1}, modelo completo, tune={tune}, draws={draws}, cadenas={chains}, "
+    print(f"\nDiagnostico: pliegue {f + 1}, modelo {nombre_modelo}, tune={tune}, draws={draws}, cadenas={chains}, "
           f"target_accept={args.objetivo_aceptacion}")
     t0 = time.time()
     with modelo:
@@ -412,7 +412,8 @@ def diagnosticar_pliegue(dm, meta, pliegue_fila, f, args, ruta_reports, etiqueta
     c_rhat = m02.columna(resumen, "r_hat", "rhat")
     c_ess = m02.columna(resumen, "ess_bulk")
     c_tail = m02.columna(resumen, "ess_tail")
-    resumen.to_csv(ruta_reports / f"{etiqueta}_diagnostico_pliegue{f + 1}_parametros.csv")
+    sufijo = "" if nombre_modelo == "completo" else f"_{nombre_modelo}"
+    resumen.to_csv(ruta_reports / f"{etiqueta}_diagnostico_pliegue{f + 1}{sufijo}_parametros.csv")
     cols = [c for c in ("mean", "sd", c_rhat, c_ess, c_tail) if c]
     print("\nPeores 10 parametros por R-hat:")
     print(resumen.sort_values(c_rhat, ascending=False)[cols].head(10).round(3).to_string())
@@ -460,6 +461,8 @@ def main(argv=None):
     parser.add_argument("--diagnostico-pliegue", type=int, default=None, dest="diagnostico_pliegue",
                         help="Solo diagnostico de convergencia: ajusta el modelo completo en ese pliegue (1..K) y sale. "
                              "Usar con los mismos flags de la corrida, y variar --objetivo-aceptacion, --tune, --draws.")
+    parser.add_argument("--diagnostico-modelo", default="completo", dest="diagnostico_modelo",
+                        help="Con --diagnostico-pliegue: que modelo ajustar (completo, sin_ctx, sin_ctx_dentro, ...). Por defecto completo.")
     parser.add_argument("--ar1", action="store_true",
                         help="Todos los modelos llevan error AR(1) por jugador (verosimilitud marginal por jugador, ver m02 --ar1). "
                              "El ELPD de cada jugador nuevo es la densidad conjunta de todas sus filas. Muy lento: ~1 h por ajuste.")
@@ -597,7 +600,10 @@ def main(argv=None):
     if args.diagnostico_pliegue is not None:
         if not 1 <= args.diagnostico_pliegue <= k:
             raise SystemExit(f"--diagnostico-pliegue debe estar entre 1 y {k}.")
-        diagnosticar_pliegue(modelos["completo"], meta, pliegue_fila, args.diagnostico_pliegue - 1, args, ruta_reports, etiqueta)
+        if args.diagnostico_modelo not in modelos:
+            raise SystemExit(f"--diagnostico-modelo debe ser uno de {list(modelos)}.")
+        diagnosticar_pliegue(modelos[args.diagnostico_modelo], meta, pliegue_fila, args.diagnostico_pliegue - 1, args,
+                             ruta_reports, etiqueta, args.diagnostico_modelo)
         return
 
     elpd = {nombre: np.full(meta["n_jugadores"], np.nan) for nombre in modelos}

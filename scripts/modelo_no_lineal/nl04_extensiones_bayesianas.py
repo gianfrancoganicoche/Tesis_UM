@@ -34,8 +34,10 @@ PAQUETES (cada uno se agrega solo al modelo base; "todo" los agrega juntos):
                     sugirieron los clusters: si el contexto pesa mas cuando el rendimiento propio es poco informativo.
   comp_x_prod       idem con companieros_valor_promedio x produccion (una columna).
   ctx_x_prod_todas  las cuatro variables de contexto x produccion (cuatro columnas).
-                    Se usan desde m03 con --mas (ver m03). Signo esperado si el exito del club sirve de senal cuando la
-                    produccion informa poco: coeficiente NEGATIVO (mas produccion, menos peso del exito del club).
+                    Se usan desde m03 con --mas (ver m03). Resultado (nl04c): coeficiente POSITIVO (+0,076): el exito del
+                    club pesa mas cuando la produccion propia es alta. dELPD +38 a +40 (3,7 SE) en ctx_x_prod; comp_x_prod sin diferencia.
+  ctx_x_prod_pos    (28/11/2026) la interaccion exito del club x produccion SEPARADA POR POSICION (una columna por posicion).
+                    Se compara con ctx_x_prod (una pendiente comun) restando los ELPD por jugador de los dos modelos.
 
 COMO SE IMPLEMENTA: las columnas nuevas se agregan al bloque `X_atr` del modelo (su coeficiente tiene
 prior N(0, 0.5), igual que el resto). Cada columna se divide por su desvio (calculado en toda la
@@ -87,7 +89,7 @@ PAQUETES_POS = ["pos_x_rend", "pos_x_ctx"]
 # (ver --solo-con-reputacion en m03/m02).
 PAQUETES_VEND = ["reputacion_vendedor", "reputacion_vendedor_wb"]
 # Interacciones contexto x produccion (continuas, centradas): se usan desde m03 con --mas.
-PAQUETES_INTER = ["ctx_x_prod", "comp_x_prod", "ctx_x_prod_todas"]
+PAQUETES_INTER = ["ctx_x_prod", "comp_x_prod", "ctx_x_prod_todas", "ctx_x_prod_pos"]
 PAQUETES_TODOS = PAQUETES + PAQUETES_POS + PAQUETES_VEND + PAQUETES_INTER
 VAR_EXITO = "pca_exito_deportivo"
 VAR_COMPANIEROS = "companieros_valor_promedio"
@@ -162,6 +164,17 @@ def columnas_paquete(d, meta, paquete):
         return interaccion_ctx_prod(d, meta, [VAR_COMPANIEROS])
     if paquete == "ctx_x_prod_todas":
         return interaccion_ctx_prod(d, meta, list(meta["cols_ctx"]))
+    if paquete == "ctx_x_prod_pos":
+        base, _ = interaccion_ctx_prod(d, meta, [VAR_EXITO])
+        pos = np.asarray(d["pos_idx"])
+        cols, nombres = [], []
+        for k, nom in enumerate(meta["posiciones"]):
+            m = (pos == k).astype(float)
+            if m.sum() == 0:
+                continue
+            cols.append(base[:, 0] * m)
+            nombres.append(f"{nom}_x_{VAR_EXITO}_x_{VAR_PRODUCCION}")
+        return np.column_stack(cols), nombres
     if paquete == "reputacion_vendedor_wb":
         _, _ = columnas_paquete(d, meta, "reputacion_vendedor")  # mismas validaciones
         x = d["df"]["reputacion_vendedor"].to_numpy(dtype=float)

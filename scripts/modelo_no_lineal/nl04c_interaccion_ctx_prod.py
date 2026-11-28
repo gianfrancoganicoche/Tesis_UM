@@ -24,6 +24,9 @@ SALIDAS (reports/nl04c_interaccion_ctx_prod/):
     <etiqueta>_interaccion.csv         coeficiente de la interaccion y probabilidad de que sea negativo
     <etiqueta>_resumen_ajuste.csv      convergencia
 
+POR POSICION (--paquete ctx_x_prod_pos): una interaccion por posicion en el mismo modelo; el efecto del exito del club en el
+promedio de produccion es comun. Se corre despues de m03 --mas ctx_x_prod ctx_x_prod_pos (ver abajo).
+
 USO:
     uv run scripts/modelo_no_lineal/nl04c_interaccion_ctx_prod.py --mundlak --temporada rw --companieros-previo --solo-minutos-solidos --solo-datos-completos --objetivo-aceptacion 0.99 --tune 2000 --draws 1500 --etiqueta inter_ctx_prod
 
@@ -82,6 +85,8 @@ def efecto_por_nivel(b_exito, b_inter, produccion, promedio_produccion, percenti
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="nl04c: coeficiente de la interaccion exito del club x produccion.")
+    parser.add_argument("--paquete", choices=["ctx_x_prod", "ctx_x_prod_pos"], default="ctx_x_prod",
+                        help="ctx_x_prod_pos separa la interaccion por posicion.")
     parser.add_argument("--temporada", choices=["ninguno", "rw"], default="rw")
     parser.add_argument("--grado-edad", type=int, default=2)
     parser.add_argument("--mundlak", action="store_true")
@@ -101,14 +106,16 @@ def main(argv=None):
     import m02_modelo_base as m02
     import pymc as pm
 
-    etiqueta = args.etiqueta or "inter_ctx_prod"
+    etiqueta = args.etiqueta or ("inter_ctx_prod" if args.paquete == "ctx_x_prod" else "inter_ctx_prod_pos")
     ruta_reports = config.ruta_reports_script(Path(__file__).stem)
 
     d, meta = nl00.cargar_muestra(args)
-    paquete = "ctx_x_prod"
-    X_ext, nombres_ext = nl04.construir_extensiones(d, meta, [paquete])
-    X_sin_escalar, _ = nl04.columnas_paquete(d, meta, paquete)
-    escala = float(X_sin_escalar[:, 0].std())
+    paquete = args.paquete
+    X_ext, _ = nl04.construir_extensiones(d, meta, [paquete])
+    X_sin_escalar, nombres_sin = nl04.columnas_paquete(d, meta, paquete)
+    kept = [c for c in range(X_sin_escalar.shape[1]) if X_sin_escalar[:, c].std() >= 1e-9]
+    escalas = np.array([X_sin_escalar[:, c].std() for c in kept])
+    nombres_kept = [nombres_sin[c] for c in kept]
     dm = nl04.con_extension(d, X_ext)
     produccion = d["X_rend"][:, meta["cols_rend"].index(nl04.VAR_PRODUCCION)]
     j_exito = meta["cols_ctx"].index(nl04.VAR_EXITO)
@@ -131,29 +138,40 @@ def main(argv=None):
     post = idata.posterior
     b_ctx = post["b_ctx"].stack(s=("chain", "draw")).transpose("s", ...).to_numpy()
     b_atr = post["b_atr"].stack(s=("chain", "draw")).transpose("s", ...).to_numpy()
-    b_inter = b_atr[:, b_atr.shape[1] - 1] / escala  # la extension es la ultima columna de X_atr
+    b_cols = b_atr[:, b_atr.shape[1] - len(kept):] / escalas  # las extensiones son las ultimas columnas de X_atr
     b_exito = b_ctx[:, j_exito]
+    p_prom = float(produccion.mean())
 
-    ri = resumir(b_inter)
-    tabla_int = pd.DataFrame([{"coef": f"{nl04.VAR_EXITO} x {nl04.VAR_PRODUCCION}", **ri,
-                               "prob_negativo": 1 - ri["prob_mayor_0"], "efecto_exito_en_el_promedio": float(b_exito.mean())}])
+    filas_int, filas_nivel = [], []
+    for c, nom in enumerate(nombres_kept):
+        if paquete == "ctx_x_prod_pos":
+            pos_nom = nom.split("_x_")[0]
+            filtro = np.asarray(d["pos_idx"]) == meta["posiciones"].index(pos_nom)
+        else:
+            pos_nom, filtro = "todas", np.ones(len(produccion), dtype=bool)
+        ri = resumir(b_cols[:, c])
+        filas_int.append({"posicion": pos_nom, "filas": int(filtro.sum()), "sd_produccion": float(produccion[filtro].std()), **ri,
+                          "prob_negativo": 1 - ri["prob_mayor_0"]})
+        t = efecto_por_nivel(b_exito, b_cols[:, c], produccion[filtro], p_prom)
+        t.insert(0, "posicion", pos_nom)
+        filas_nivel.append(t)
+    tabla_int = pd.DataFrame(filas_int)
+    tabla = pd.concat(filas_nivel, ignore_index=True)
     tabla_int.to_csv(ruta_reports / f"{etiqueta}_interaccion.csv", index=False)
-
-    tabla = efecto_por_nivel(b_exito, b_inter, produccion, float(produccion.mean()))
     tabla.to_csv(ruta_reports / f"{etiqueta}_efecto_por_nivel.csv", index=False)
 
-    print("\nInteraccion (por 1 desvio de exito del club y 1 unidad de produccion; log del valor):")
+    print(f"\nEfecto del exito del club en el promedio de produccion (comun a todas las posiciones): {b_exito.mean():.3f}")
+    print("\nInteraccion exito del club x produccion (log del valor por 1 desvio de exito y 1 unidad de produccion):")
     with pd.option_context("display.width", 200, "display.float_format", "{:.3f}".format):
         print(tabla_int.to_string(index=False))
-    print("\nEfecto del exito deportivo del club (+1 desvio) segun la produccion del jugador (intervalo 94 %):")
+    print("\nEfecto del exito del club (+1 desvio) segun la produccion del jugador, dentro de cada posicion (intervalo 94 %):")
     with pd.option_context("display.width", 200, "display.float_format", "{:.3f}".format):
         print(tabla.to_string(index=False))
-    sube = tabla["efecto_log"].iloc[-1] > tabla["efecto_log"].iloc[0]
-    print("\nLectura: " + ("el efecto del exito del club SUBE con la produccion (complementariedad)." if sube else
-          "el efecto del exito del club BAJA con la produccion (el club como senal cuando el rendimiento propio informa poco).")
-          + " Es un hallazgo exploratorio (la hipotesis salio de mirar los mismos datos).")
+    sube = (tabla_int["media"] > 0).sum()
+    print(f"\nLectura: la interaccion es positiva en {sube} de {len(tabla_int)} grupos (positiva = el exito del club pesa mas con mas produccion). "
+          "Los grupos con pocas filas o poca variacion de produccion (arqueros) tienen intervalos anchos. "
+          "Es un hallazgo exploratorio (la hipotesis salio de mirar los mismos datos).")
     print(f"\nListo. Tablas en {ruta_reports}.")
-
 
 if __name__ == "__main__":
     main()
