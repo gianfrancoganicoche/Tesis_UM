@@ -208,6 +208,38 @@ def filtrar_datos_completos(d, meta):
     return sub, meta_sub, mascara
 
 
+def marcar_descubrimiento(df, factor):
+    """
+    Marca los casos de DESCUBRIMIENTO (T51): filas donde el valor de mercado se multiplica por `factor` o mas respecto
+    de la temporada anterior (log_valor_mercado - log_valor_previo >= ln(factor)). Las filas sin valor previo no se
+    marcan (no se puede saber el salto). Devuelve un array booleano por fila de `df`.
+    """
+    salto = (df["log_valor_mercado"] - df["log_valor_previo"]).to_numpy(dtype=float)
+    return np.nan_to_num(salto, nan=-np.inf) >= np.log(factor)
+
+
+def filtrar_descubrimiento(d, meta, factor, modo="fila"):
+    """
+    T52: saca de la muestra los casos de descubrimiento. modo='fila' saca solo la fila del salto (el jugador sigue con
+    sus otras temporadas); modo='jugador' saca todas las filas de esos jugadores. Recalcula Mundlak.
+    Devuelve (d, meta, mascara) con mascara = filas que se quedan.
+    """
+    marca = marcar_descubrimiento(d["df"], factor)
+    if modo == "jugador":
+        marca = np.isin(d["df"]["player_id"].to_numpy(), d["df"]["player_id"].to_numpy()[marca])
+    mascara = ~marca
+    sub, meta_sub = subconjunto(d, meta, mascara)
+    sub = recalcular_mundlak(sub, meta_sub)
+    sub["df"] = d["df"].iloc[np.flatnonzero(mascara)].reset_index(drop=True)
+    constante = np.ptp(sub["X_rend"], axis=0) == 0
+    if constante.any():
+        meta_sub = {**meta_sub, "cols_rend": [c for c, k in zip(meta_sub["cols_rend"], constante) if not k]}
+        sub["X_rend"] = sub["X_rend"][:, ~constante]
+        print(f"Columnas de rendimiento constantes tras el filtro (se sacan): "
+              f"{[c for c, k in zip(meta['cols_rend'], constante) if k]}")
+    return sub, meta_sub, mascara
+
+
 def filtrar_con_reputacion(d, meta):
     """
     Se queda solo con las filas donde `reputacion_vendedor` tiene valor (clubes con >= 3 ventas sub-23 con score
@@ -475,6 +507,12 @@ def main(argv=None):
                              "--excluir-temporadas 2013 2014 2015 2016 (cobertura >= 62 %% desde 2017) y --mas reputacion_vendedor.")
     parser.add_argument("--excluir-temporadas", type=int, nargs="+", default=[], dest="excluir_temporadas",
                         help="Temporadas a sacar de la muestra (ej. 2019 2020). Los delta solo se comparan dentro de una misma muestra.")
+    parser.add_argument("--excluir-descubrimiento", nargs="?", const="fila", choices=["fila", "jugador"], default=None,
+                        dest="excluir_descubrimiento",
+                        help="T52: saca los casos de descubrimiento (valor x --factor-descubrimiento o mas en una temporada). "
+                             "'fila' (por defecto) saca solo esa fila; 'jugador' saca todas las filas de esos jugadores.")
+    parser.add_argument("--factor-descubrimiento", type=float, default=20.0, dest="factor_descubrimiento",
+                        help="Salto minimo (veces el valor de la temporada anterior) para marcar un caso de descubrimiento (por defecto 20).")
     parser.add_argument("--etiqueta", default=None)
     parser.add_argument("--objetivo-aceptacion", type=float, default=0.95)
     parser.add_argument("--draws", type=int, default=None)
@@ -501,6 +539,7 @@ def main(argv=None):
         + ("_comp_prev" if args.companieros_previo else "") \
         + (f"_min{int(args.umbral_minutos)}" if args.solo_minutos_solidos else "") \
         + ("_completos" if args.solo_datos_completos else "") \
+        + (f"_sindesc{args.excluir_descubrimiento}{int(args.factor_descubrimiento)}" if args.excluir_descubrimiento else "") \
         + ("_mas_" + "_".join(args.mas) if args.mas else "") \
         + ("_ar1" if args.ar1 else "")
     ruta_reports = config.ruta_reports_script(Path(__file__).stem)
@@ -560,6 +599,16 @@ def main(argv=None):
         d, meta, mascara_c = filtrar_datos_completos(d, meta)
         ids_fila = ids_fila[mascara_c]
         print(f"Quedan {int(mascara_c.sum())} filas y {meta['n_jugadores']} jugadores (de {n1} filas y {j1} jugadores).")
+    if args.excluir_descubrimiento:
+        df_x = d["df"]
+        marca_x = marcar_descubrimiento(df_x, args.factor_descubrimiento)
+        pd.DataFrame({"player_id": df_x["player_id"].to_numpy(), "season": df_x["season"].to_numpy(),
+                      "descubrimiento": marca_x}).to_csv(ruta_reports / f"{etiqueta}_marca_descubrimiento.csv", index=False)
+        n3, j3 = len(d["y"]), meta["n_jugadores"]
+        d, meta, mascara_x = filtrar_descubrimiento(d, meta, args.factor_descubrimiento, args.excluir_descubrimiento)
+        ids_fila = ids_fila[mascara_x]
+        print(f"\nCasos de descubrimiento (x{args.factor_descubrimiento:g} o mas, modo {args.excluir_descubrimiento}): "
+              f"{int(marca_x.sum())} filas marcadas; quedan {int(mascara_x.sum())} de {n3} filas y {meta['n_jugadores']} de {j3} jugadores.")
     if args.solo_con_reputacion:
         n2, j2 = len(d["y"]), meta["n_jugadores"]
         d, meta, mascara_r = filtrar_con_reputacion(d, meta)

@@ -35,6 +35,9 @@ def agregar_argumentos(parser):
     parser.add_argument("--umbral-minutos", type=float, default=450.0, dest="umbral_minutos")
     parser.add_argument("--solo-datos-completos", action="store_true", dest="solo_datos_completos",
                         help="Saca las filas sin edad de debut o goles recibidos confiables.")
+    parser.add_argument("--excluir-descubrimiento", nargs="?", const="fila", choices=["fila", "jugador"], default=None,
+                        dest="excluir_descubrimiento", help="T52: saca los casos de descubrimiento (ver m03).")
+    parser.add_argument("--factor-descubrimiento", type=float, default=20.0, dest="factor_descubrimiento")
     parser.add_argument("--excluir-temporadas", type=int, nargs="+", default=[], dest="excluir_temporadas",
                         help="Temporadas a sacar (robustez).")
 
@@ -66,6 +69,10 @@ def cargar_muestra(args, verbose=True):
         n1 = len(d["y"])
         d, meta, mascara = m03.filtrar_datos_completos(d, meta)
         print(f"Datos completos: quedan {int(mascara.sum())} de {n1} filas.")
+    if getattr(args, "excluir_descubrimiento", None):
+        n2 = len(d["y"])
+        d, meta, mascara = m03.filtrar_descubrimiento(d, meta, args.factor_descubrimiento, args.excluir_descubrimiento)
+        print(f"Sin casos de descubrimiento (x{args.factor_descubrimiento:g}, {args.excluir_descubrimiento}): quedan {int(mascara.sum())} de {n2} filas.")
     if getattr(args, "excluir_temporadas", []):
         d, meta, mascara = m03.filtrar_temporadas(d, meta, args.excluir_temporadas)
         print(f"Sin las temporadas {args.excluir_temporadas}: quedan {int(mascara.sum())} filas y {meta['n_jugadores']} jugadores.")
