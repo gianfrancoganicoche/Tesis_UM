@@ -97,6 +97,12 @@ FLAG_POBLACION = "es_poblacion_h1"
 UMBRAL_POCOS_MINUTOS = 450
 EDAD_CENTRO, EDAD_ESCALA = 20.0, 2.0
 
+# Transformacion de companieros_valor_promedio (26/12/2026). La variable esta en euros, con asimetria ~3 y un maximo a ~9
+# desvios; en forma lineal y cruda el modelo queda mal especificado (efecto parcial claramente curvo, residuos
+# ordenados por decil). Con True se usa log(euros) y DESPUES se estandariza. Por defecto False para que las corridas
+# anteriores sigan siendo reproducibles; se activa con --companieros-log (m02, m03, nl00/m07/f01).
+COMPANIEROS_LOG = False
+
 CONTEXTO = ["pca_exito_deportivo", "companieros_valor_promedio", "formaciones_distintas", "fase_maxima_alcanzada"]
 RENDIMIENTO_Z = [
     "z_goles_90", "z_asistencias_90", "z_participacion_produccion",
@@ -176,8 +182,12 @@ def preparar_datos(dataset, verbose=True):
     escalas = {}
     ctx = {}
     for c in CONTEXTO:
-        ctx[c], m, s = estandarizar(df[c])
-        escalas[c] = {"media": m, "desvio": s}
+        serie = df[c]
+        en_log = COMPANIEROS_LOG and c == "companieros_valor_promedio"
+        if en_log:
+            serie = np.log(serie.clip(lower=1.0))  # euros -> log(euros); luego se estandariza
+        ctx[c], m, s = estandarizar(serie)
+        escalas[c] = {"media": m, "desvio": s, "transformacion": "log" if en_log else "ninguna"}
     atr = {}
     atr["z_altura_cm"], m, s = estandarizar(df["z_altura_cm"])
     escalas["z_altura_cm"] = {"media": m, "desvio": s}
@@ -243,6 +253,7 @@ def preparar_datos(dataset, verbose=True):
         "razon_dentro_total": razon_dentro,
         "pie_referencia": str(referencia),
         "escalas": escalas,
+        "companieros_log": bool(COMPANIEROS_LOG),
         "cascada": [{"paso": n, "filas": f, "jugadores": j} for n, f, j in cascada],
     }
     if verbose:
@@ -538,6 +549,8 @@ def main(argv=None):
     parser.add_argument("--companieros-previo", action="store_true", dest="companieros_previo",
                         help="Reemplaza companieros_valor_promedio por la version sin fuga (plantel de la temporada anterior; "
                              "requiere d10_construir_companieros_previo.py).")
+    parser.add_argument("--companieros-log", action="store_true", dest="companieros_log",
+                        help="Usa log(euros) de companieros_valor_promedio (antes de estandarizar) en vez de la variable cruda.")
     parser.add_argument("--solo-minutos-solidos", action="store_true", dest="solo_minutos_solidos",
                         help="Solo filas con >= --umbral-minutos minutos (igual que m03).")
     parser.add_argument("--umbral-minutos", type=float, default=450.0, dest="umbral_minutos")
@@ -567,9 +580,12 @@ def main(argv=None):
     import pymc as pm
     import e08_poblacion_por_capa as e08
 
+    global COMPANIEROS_LOG
+    COMPANIEROS_LOG = bool(args.companieros_log)
+
     estilo.aplicar_estilo()
     etiqueta = args.etiqueta or f"base_{args.temporada}_{args.verosimilitud}_g{args.grado_edad}" + ("_mun" if args.mundlak else "") \
-        + ("_comp_prev" if args.companieros_previo else "") + (f"_min{int(args.umbral_minutos)}" if args.solo_minutos_solidos else "") + ("_sinporteros" if args.sin_porteros else "") + ("_soloporteros" if args.solo_porteros else "") + ("_completos" if args.solo_datos_completos else "") + ("_conrep" if args.solo_con_reputacion else "") + ("_sin" + "_".join(map(str, args.excluir_temporadas)) if args.excluir_temporadas else "") + ("_ext_" + "_".join(args.extension) if args.extension else "") + ("_ar1" if args.ar1 else "")
+        + ("_comp_prev" if args.companieros_previo else "") + ("_comp_log" if args.companieros_log else "") + (f"_min{int(args.umbral_minutos)}" if args.solo_minutos_solidos else "") + ("_sinporteros" if args.sin_porteros else "") + ("_soloporteros" if args.solo_porteros else "") + ("_completos" if args.solo_datos_completos else "") + ("_conrep" if args.solo_con_reputacion else "") + ("_sin" + "_".join(map(str, args.excluir_temporadas)) if args.excluir_temporadas else "") + ("_ext_" + "_".join(args.extension) if args.extension else "") + ("_ar1" if args.ar1 else "")
     ruta_reports = config.ruta_reports_script(Path(__file__).stem)
     ruta_figuras = config.ruta_figuras_script(Path(__file__).stem)
     ruta_traza = config.REPO_ROOT / "outputs" / "modelado" / Path(__file__).stem
@@ -822,4 +838,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    main()
+    main()

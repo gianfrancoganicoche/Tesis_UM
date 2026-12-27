@@ -145,7 +145,7 @@ def main():
         print(f"  LRT:             {f['LR']:8.1f}   {fmt_p(f['log10_p_LR'])}")
         print(f"  Wald (agrupado): {f['Wald_agrupado']:8.1f}   {fmt_p(f['log10_p_Wald'])}")
 
-    ruta = config.ruta_reports_script(Path(__file__).stem) / "lrt_h1.csv"
+    ruta = config.ruta_reports_script(Path(__file__).stem) / ("lrt_h1_comp_log.csv" if getattr(args, "companieros_log", False) else "lrt_h1.csv")
     pd.DataFrame(filas).to_csv(ruta, index=False)
     print(f"\nListo. Tabla en {ruta}")
 

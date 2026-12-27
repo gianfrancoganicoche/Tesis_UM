@@ -513,6 +513,10 @@ def main(argv=None):
                              "'fila' (por defecto) saca solo esa fila; 'jugador' saca todas las filas de esos jugadores.")
     parser.add_argument("--factor-descubrimiento", type=float, default=20.0, dest="factor_descubrimiento",
                         help="Salto minimo (veces el valor de la temporada anterior) para marcar un caso de descubrimiento (por defecto 20).")
+    parser.add_argument("--companieros-log", action="store_true", dest="companieros_log",
+                        help="Usa log(euros) de companieros_valor_promedio (antes de estandarizar) en vez de la variable cruda (ver m02.COMPANIEROS_LOG).")
+    parser.add_argument("--todas-las-edades", action="store_true", dest="todas_las_edades",
+                        help="Robustez: el mismo contraste con jugadores de todas las edades. Recentra la curva de edad (25, escala 5); usar con --grado-edad 2 (con 4 la convergencia es mala).")
     parser.add_argument("--etiqueta", default=None)
     parser.add_argument("--objetivo-aceptacion", type=float, default=0.95)
     parser.add_argument("--draws", type=int, default=None)
@@ -528,6 +532,7 @@ def main(argv=None):
     import e08_poblacion_por_capa as e08
     import m02_modelo_base as m02
 
+    m02.COMPANIEROS_LOG = bool(args.companieros_log)
     if "ctx_dentro" in args.quitar and not args.mundlak:
         raise SystemExit("--quitar ctx_dentro requiere --mundlak (sin promedios, equivale a --quitar ctx).")
     k = args.k or (3 if args.rapido else 5)
@@ -537,14 +542,20 @@ def main(argv=None):
         + ("_base_sin_" + "_".join(args.base_sin_variables) if args.base_sin_variables else "") \
         + ("_ext_" + "_".join(args.extension) if args.extension else "") \
         + ("_comp_prev" if args.companieros_previo else "") \
+        + ("_comp_log" if args.companieros_log else "") \
         + (f"_min{int(args.umbral_minutos)}" if args.solo_minutos_solidos else "") \
         + ("_completos" if args.solo_datos_completos else "") \
         + (f"_sindesc{args.excluir_descubrimiento}{int(args.factor_descubrimiento)}" if args.excluir_descubrimiento else "") \
         + ("_mas_" + "_".join(args.mas) if args.mas else "") \
-        + ("_ar1" if args.ar1 else "")
+        + ("_ar1" if args.ar1 else "") \
+        + ("_todas_edades" if args.todas_las_edades else "")
     ruta_reports = config.ruta_reports_script(Path(__file__).stem)
 
     dataset = e08.cargar_dataset_modelado()
+    if args.todas_las_edades:
+        dataset["es_poblacion_h1"] = dataset["edad"].notna()
+        m02.EDAD_CENTRO, m02.EDAD_ESCALA = 25.0, 5.0
+        print("Poblacion: todas las edades (el rotulo 'capa 3 (sub-23...)' de la cascada no aplica).")
     if args.companieros_previo:
         candidatos = sorted(config.RUTA_DATOS_PROCESSED.glob("companieros_previo_*.csv"))
         if not candidatos:
