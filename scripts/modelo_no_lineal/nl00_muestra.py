@@ -30,6 +30,8 @@ def agregar_argumentos(parser):
     """Mismas opciones (y mismos nombres) que m03_contraste_h1.py para definir la muestra."""
     parser.add_argument("--companieros-previo", action="store_true", dest="companieros_previo",
                         help="Compañeros sin fuga: valor del plantel de la temporada anterior (d10).")
+    parser.add_argument("--companieros-log", action="store_true", dest="companieros_log",
+                        help="log(euros) de companieros_valor_promedio antes de estandarizar (ver m02.COMPANIEROS_LOG).")
     parser.add_argument("--solo-minutos-solidos", action="store_true", dest="solo_minutos_solidos",
                         help="Solo filas con minutos >= --umbral-minutos (450).")
     parser.add_argument("--umbral-minutos", type=float, default=450.0, dest="umbral_minutos")
@@ -60,6 +62,7 @@ def cargar_muestra(args, verbose=True):
         dataset = dataset.merge(previo[["player_id", "season", "companieros_valor_previo"]],
                                 on=["player_id", "season"], how="left")
         dataset["companieros_valor_promedio"] = dataset["companieros_valor_previo"]
+    m02.COMPANIEROS_LOG = bool(getattr(args, "companieros_log", False))
     d, meta = m02.preparar_datos(dataset, verbose=verbose)
     if getattr(args, "solo_minutos_solidos", False):
         n0 = len(d["y"])

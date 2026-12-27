@@ -1,0 +1,2 @@
+etiqueta,filas,jugadores,rhat_max,ess_bulk_min,divergencias,elpd_loo,se_elpd_loo,p_loo,pareto_k_gt_0.7,residuo_sd,wooldridge_tripletas,wooldridge_jugadores,wooldridge_pendiente,wooldridge_se_agrupado,wooldridge_z_contra_menos_0.5,wooldridge_rho_implicado
+final_solidos_completos_comp_log,9182,5341,1.0256058936153742,139.31999950859978,3,-8610.736393817711,88.50245196334636,3172.2357137125427,938,0.3859834333011287,1287,896,-0.04808397911957321,0.019372022152659187,23.328283300480976,0.9038320417608536

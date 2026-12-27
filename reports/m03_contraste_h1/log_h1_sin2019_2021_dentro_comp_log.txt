@@ -1,0 +1,157 @@
+C:\Users\gianf\OneDrive\Escritorio\Tesis_Gianfranco_Ganicoche\scripts\eda\e01_analisis_exploratorio.py:133: DtypeWarning: Columns (73: es_comunitario) have mixed types. Specify dtype option on import or set low_memory=False.
+  return pd.read_csv(ruta)
+g++ not available, if using conda: `conda install gxx`
+NUTS[nutpie]: [intercepto, sigma_nivel_pos, nivel_pos_raw, b_edad, sigma_dev_edad, dev_edad_raw, b_ctx, b_rend, b_atr, sigma_alfa, alfa_raw, b_mun, sigma_rw, pasos_rw, sigma_eps]
+C:\Users\gianf\OneDrive\Escritorio\Tesis_Gianfranco_Ganicoche\.venv\Lib\site-packages\pytensor\tensor\rewriting\elemwise.py:1004: UserWarning: Loop fusion failed because the resulting node would exceed the kernel argument limit.
+  warn(
+NUTS[nutpie]: [intercepto, sigma_nivel_pos, nivel_pos_raw, b_edad, sigma_dev_edad, dev_edad_raw, b_ctx, b_rend, b_atr, sigma_alfa, alfa_raw, b_mun, sigma_rw, pasos_rw, sigma_eps]
+C:\Users\gianf\OneDrive\Escritorio\Tesis_Gianfranco_Ganicoche\.venv\Lib\site-packages\pytensor\tensor\rewriting\elemwise.py:1004: UserWarning: Loop fusion failed because the resulting node would exceed the kernel argument limit.
+  warn(
+NUTS[nutpie]: [intercepto, sigma_nivel_pos, nivel_pos_raw, b_edad, sigma_dev_edad, dev_edad_raw, b_ctx, b_rend, b_atr, sigma_alfa, alfa_raw, b_mun, sigma_rw, pasos_rw, sigma_eps]
+C:\Users\gianf\OneDrive\Escritorio\Tesis_Gianfranco_Ganicoche\.venv\Lib\site-packages\pytensor\tensor\rewriting\elemwise.py:1004: UserWarning: Loop fusion failed because the resulting node would exceed the kernel argument limit.
+  warn(
+NUTS[nutpie]: [intercepto, sigma_nivel_pos, nivel_pos_raw, b_edad, sigma_dev_edad, dev_edad_raw, b_ctx, b_rend, b_atr, sigma_alfa, alfa_raw, b_mun, sigma_rw, pasos_rw, sigma_eps]
+C:\Users\gianf\OneDrive\Escritorio\Tesis_Gianfranco_Ganicoche\.venv\Lib\site-packages\pytensor\tensor\rewriting\elemwise.py:1004: UserWarning: Loop fusion failed because the resulting node would exceed the kernel argument limit.
+  warn(
+NUTS[nutpie]: [intercepto, sigma_nivel_pos, nivel_pos_raw, b_edad, sigma_dev_edad, dev_edad_raw, b_ctx, b_rend, b_atr, sigma_alfa, alfa_raw, b_mun, sigma_rw, pasos_rw, sigma_eps]
+C:\Users\gianf\OneDrive\Escritorio\Tesis_Gianfranco_Ganicoche\.venv\Lib\site-packages\pytensor\tensor\rewriting\elemwise.py:1004: UserWarning: Loop fusion failed because the resulting node would exceed the kernel argument limit.
+  warn(
+NUTS[nutpie]: [intercepto, sigma_nivel_pos, nivel_pos_raw, b_edad, sigma_dev_edad, dev_edad_raw, b_ctx, b_rend, b_atr, sigma_alfa, alfa_raw, b_mun, sigma_rw, pasos_rw, sigma_eps]
+C:\Users\gianf\OneDrive\Escritorio\Tesis_Gianfranco_Ganicoche\.venv\Lib\site-packages\pytensor\tensor\rewriting\elemwise.py:1004: UserWarning: Loop fusion failed because the resulting node would exceed the kernel argument limit.
+  warn(
+NUTS[nutpie]: [intercepto, sigma_nivel_pos, nivel_pos_raw, b_edad, sigma_dev_edad, dev_edad_raw, b_ctx, b_rend, b_atr, sigma_alfa, alfa_raw, b_mun, sigma_rw, pasos_rw, sigma_eps]
+C:\Users\gianf\OneDrive\Escritorio\Tesis_Gianfranco_Ganicoche\.venv\Lib\site-packages\pytensor\tensor\rewriting\elemwise.py:1004: UserWarning: Loop fusion failed because the resulting node would exceed the kernel argument limit.
+  warn(
+NUTS[nutpie]: [intercepto, sigma_nivel_pos, nivel_pos_raw, b_edad, sigma_dev_edad, dev_edad_raw, b_ctx, b_rend, b_atr, sigma_alfa, alfa_raw, b_mun, sigma_rw, pasos_rw, sigma_eps]
+C:\Users\gianf\OneDrive\Escritorio\Tesis_Gianfranco_Ganicoche\.venv\Lib\site-packages\pytensor\tensor\rewriting\elemwise.py:1004: UserWarning: Loop fusion failed because the resulting node would exceed the kernel argument limit.
+  warn(
+NUTS[nutpie]: [intercepto, sigma_nivel_pos, nivel_pos_raw, b_edad, sigma_dev_edad, dev_edad_raw, b_ctx, b_rend, b_atr, sigma_alfa, alfa_raw, b_mun, sigma_rw, pasos_rw, sigma_eps]
+C:\Users\gianf\OneDrive\Escritorio\Tesis_Gianfranco_Ganicoche\.venv\Lib\site-packages\pytensor\tensor\rewriting\elemwise.py:1004: UserWarning: Loop fusion failed because the resulting node would exceed the kernel argument limit.
+  warn(
+NUTS[nutpie]: [intercepto, sigma_nivel_pos, nivel_pos_raw, b_edad, sigma_dev_edad, dev_edad_raw, b_ctx, b_rend, b_atr, sigma_alfa, alfa_raw, b_mun, sigma_rw, pasos_rw, sigma_eps]
+C:\Users\gianf\OneDrive\Escritorio\Tesis_Gianfranco_Ganicoche\.venv\Lib\site-packages\pytensor\tensor\rewriting\elemwise.py:1004: UserWarning: Loop fusion failed because the resulting node would exceed the kernel argument limit.
+  warn(
+NUTS[nutpie]: [intercepto, sigma_nivel_pos, nivel_pos_raw, b_edad, sigma_dev_edad, dev_edad_raw, b_ctx, b_rend, b_atr, sigma_alfa, alfa_raw, b_mun, sigma_rw, pasos_rw, sigma_eps]
+C:\Users\gianf\OneDrive\Escritorio\Tesis_Gianfranco_Ganicoche\.venv\Lib\site-packages\pytensor\tensor\rewriting\elemwise.py:1004: UserWarning: Loop fusion failed because the resulting node would exceed the kernel argument limit.
+  warn(
+NUTS[nutpie]: [intercepto, sigma_nivel_pos, nivel_pos_raw, b_edad, sigma_dev_edad, dev_edad_raw, b_ctx, b_rend, b_atr, sigma_alfa, alfa_raw, b_mun, sigma_rw, pasos_rw, sigma_eps]
+C:\Users\gianf\OneDrive\Escritorio\Tesis_Gianfranco_Ganicoche\.venv\Lib\site-packages\pytensor\tensor\rewriting\elemwise.py:1004: UserWarning: Loop fusion failed because the resulting node would exceed the kernel argument limit.
+  warn(
+NUTS[nutpie]: [intercepto, sigma_nivel_pos, nivel_pos_raw, b_edad, sigma_dev_edad, dev_edad_raw, b_ctx, b_rend, b_atr, sigma_alfa, alfa_raw, b_mun, sigma_rw, pasos_rw, sigma_eps]
+C:\Users\gianf\OneDrive\Escritorio\Tesis_Gianfranco_Ganicoche\.venv\Lib\site-packages\pytensor\tensor\rewriting\elemwise.py:1004: UserWarning: Loop fusion failed because the resulting node would exceed the kernel argument limit.
+  warn(
+NUTS[nutpie]: [intercepto, sigma_nivel_pos, nivel_pos_raw, b_edad, sigma_dev_edad, dev_edad_raw, b_ctx, b_rend, b_atr, sigma_alfa, alfa_raw, b_mun, sigma_rw, pasos_rw, sigma_eps]
+C:\Users\gianf\OneDrive\Escritorio\Tesis_Gianfranco_Ganicoche\.venv\Lib\site-packages\pytensor\tensor\rewriting\elemwise.py:1004: UserWarning: Loop fusion failed because the resulting node would exceed the kernel argument limit.
+  warn(
+NUTS[nutpie]: [intercepto, sigma_nivel_pos, nivel_pos_raw, b_edad, sigma_dev_edad, dev_edad_raw, b_ctx, b_rend, b_atr, sigma_alfa, alfa_raw, b_mun, sigma_rw, pasos_rw, sigma_eps]
+C:\Users\gianf\OneDrive\Escritorio\Tesis_Gianfranco_Ganicoche\.venv\Lib\site-packages\pytensor\tensor\rewriting\elemwise.py:1004: UserWarning: Loop fusion failed because the resulting node would exceed the kernel argument limit.
+  warn(
+Usando: dataset_modelado_2026-10-31.csv
+Usando: dataset_modelable_2026-10-31.csv
+Companieros sin fuga: companieros_previo_2026-11-17.csv
+
+Mundlak: desvio dentro del jugador / desvio total, por variable (cerca de 0 = casi fija en el jugador):
+  pca_exito_deportivo                      0.53
+  companieros_valor_promedio               0.43
+  formaciones_distintas                    0.56
+  fase_maxima_alcanzada                    0.57
+  z_goles_90                               0.66
+  z_asistencias_90                         0.66
+  z_participacion_produccion               0.66
+  z_goles_recibidos_ajustados_90           0.64
+  z_edad_debut                             0.07   <-- excluida del Mundlak
+  z_amarillas_90                           0.62
+  tuvo_roja                                0.71
+
+Cascada de filas:
+  dataset completo                                          90408 filas   26297 jugadores
+  capa 3 (sub-23, primera division europea)                 21910 filas   11779 jugadores
+  sin las filas sin posicion                                20408 filas   11117 jugadores
+  con DV y edad                                             20408 filas   11117 jugadores
+  sin faltantes en contexto/altura/pie/comunitario          19159 filas   10305 jugadores
+  pocos_minutos (<450): 45.1% de las filas del modelo
+  pie_habil: referencia = pie_right
+Mundlak: columnas excluidas del Mundlak: ['z_edad_debut']
+
+Minutos solidos (>= 450): 10511 de 19159 filas (54.9%); sin dato de minutos: 0.
+  Por posicion (% de filas solidas):
+posicion
+arquero          48.9
+defensor         61.4
+delantero        49.1
+mediocampista    55.7
+  Por temporada (% de filas solidas):
+season
+2013    59.7
+2014    58.5
+2015    56.5
+2016    56.0
+2017    53.1
+2018    56.0
+2019    51.4
+2020    50.6
+2021    57.3
+2022    50.0
+2023    53.3
+2024    54.0
+2025    58.4
+  Filas con las tres estadisticas en cero/faltantes: solidas 0.0%, no solidas 66.1%
+Columnas de rendimiento constantes tras el filtro (se sacan): ['pocos_minutos']
+Quedan 10511 filas y 6097 jugadores (de 19159 filas y 10305 jugadores).
+
+Datos completos: 9182 de 10511 filas (87.4%).
+  Filas con faltante por variable: {'falta_z_edad_debut': 1016, 'falta_z_goles_recibidos_ajustados_90': 338}
+  Por temporada (% de filas con dato completo):
+season
+2013    40.8
+2014    63.0
+2015    80.7
+2016    90.8
+2017    95.6
+2018    96.2
+2019    98.0
+2020    96.0
+2021    97.0
+2022    95.5
+2023    96.2
+2024    96.4
+2025    96.2
+Columnas de rendimiento constantes tras el filtro (se sacan): ['falta_z_edad_debut', 'falta_z_goles_recibidos_ajustados_90']
+Quedan 9182 filas y 5341 jugadores (de 10511 filas y 6097 jugadores).
+Sin las temporadas [2019, 2020, 2021]: quedan 6880 filas y 4444 jugadores.
+
+Contraste H1: 5 pliegues por jugador, modelos = ['completo', 'sin_ctx', 'sin_ctx_dentro'], temporada = rw
+
+Pliegue 1/5: 1393 filas / 889 jugadores de prueba
+  completo        42s  R-hat 1.018  ESS min 293  div 6  <-- revisar convergencia
+  sin_ctx         33s  R-hat 1.022  ESS min 184  div 0  <-- revisar convergencia
+  sin_ctx_dentro    39s  R-hat 1.024  ESS min 227  div 41  <-- revisar convergencia
+
+Pliegue 2/5: 1334 filas / 889 jugadores de prueba
+  completo        40s  R-hat 1.042  ESS min 142  div 8  <-- revisar convergencia
+  sin_ctx         36s  R-hat 1.033  ESS min 190  div 2  <-- revisar convergencia
+  sin_ctx_dentro    39s  R-hat 1.021  ESS min 236  div 0  <-- revisar convergencia
+
+Pliegue 3/5: 1374 filas / 889 jugadores de prueba
+  completo        39s  R-hat 1.012  ESS min 357  div 0  <-- revisar convergencia
+  sin_ctx         34s  R-hat 1.033  ESS min 190  div 1  <-- revisar convergencia
+  sin_ctx_dentro    38s  R-hat 1.026  ESS min 204  div 12  <-- revisar convergencia
+
+Pliegue 4/5: 1350 filas / 889 jugadores de prueba
+  completo        39s  R-hat 1.065  ESS min 42  div 170  <-- revisar convergencia
+  sin_ctx         36s  R-hat 1.017  ESS min 202  div 0  <-- revisar convergencia
+  sin_ctx_dentro    39s  R-hat 1.014  ESS min 265  div 1  <-- revisar convergencia
+
+Pliegue 5/5: 1429 filas / 888 jugadores de prueba
+  completo        38s  R-hat 1.017  ESS min 284  div 1  <-- revisar convergencia
+  sin_ctx         34s  R-hat 1.028  ESS min 199  div 1  <-- revisar convergencia
+  sin_ctx_dentro    40s  R-hat 1.017  ESS min 259  div 0  <-- revisar convergencia
+
+Resultado (delta_ELPD = completo - sin el bloque; > 0 favorece al bloque):
+completo_menos  delta_elpd    se  delta_sobre_se  jugadores  diferencia_clara  elpd_completo  elpd_otro
+       sin_ctx    2,785.49 63.56           43.83       4444              True      -7,132.61  -9,918.10
+sin_ctx_dentro      228.58 24.54            9.31       4444              True      -7,132.61  -7,361.20
+
+H1: el contexto mejora la prediccion de jugadores nuevos (|delta| > 2 SE).
+
+Listo. Tablas en C:\Users\gianf\OneDrive\Escritorio\Tesis_Gianfranco_Ganicoche\reports\m03_contraste_h1.
